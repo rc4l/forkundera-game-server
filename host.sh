@@ -298,22 +298,35 @@ chmod 600 "${DIR}/docker-compose.yml"
 # it runs. Opening only UDP is the failure that looks like success: the server works perfectly and
 # every download from it fails.
 #
+# [rc4l] Browser players come in on UDP port + 10000 (WebRTC), when that is still a port number.
+#
 # Only the HOST firewall is touched. A router in front of this box is not something a script inside it
 # can reach or should pretend to, and the registry answers the reachability question for real further
 # down by trying to reach us from outside.
 #---------------------------------------------------------------------------------------------------
 
+BROWSER_PORT=$((PORT + 10000))
+[ "${BROWSER_PORT}" -le 65535 ] || BROWSER_PORT=""
+
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "^Status: active"; then
 	log "opening ${PORT}/udp and ${PORT}/tcp (ufw)"
 	ufw allow "${PORT}/udp" >/dev/null || warn "could not add the ufw udp rule"
 	ufw allow "${PORT}/tcp" >/dev/null || warn "could not add the ufw tcp rule"
+	if [ -n "${BROWSER_PORT}" ]; then
+		log "opening ${BROWSER_PORT}/udp for browser players (ufw)"
+		ufw allow "${BROWSER_PORT}/udp" >/dev/null || warn "could not add the ufw browser rule"
+	fi
 elif command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
 	log "opening ${PORT}/udp and ${PORT}/tcp (firewalld)"
 	firewall-cmd --permanent --add-port="${PORT}/udp" >/dev/null || warn "could not add the firewalld udp rule"
 	firewall-cmd --permanent --add-port="${PORT}/tcp" >/dev/null || warn "could not add the firewalld tcp rule"
+	if [ -n "${BROWSER_PORT}" ]; then
+		log "opening ${BROWSER_PORT}/udp for browser players (firewalld)"
+		firewall-cmd --permanent --add-port="${BROWSER_PORT}/udp" >/dev/null || warn "could not add the firewalld browser rule"
+	fi
 	firewall-cmd --reload >/dev/null || true
 else
-	warn "no active ufw or firewalld found; make sure ${PORT}/udp AND ${PORT}/tcp reach this box"
+	warn "no active ufw or firewalld found; make sure ${PORT}/udp AND ${PORT}/tcp reach this box${BROWSER_PORT:+, and ${BROWSER_PORT}/udp for browser players}"
 fi
 
 #---------------------------------------------------------------------------------------------------
