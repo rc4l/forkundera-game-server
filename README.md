@@ -79,15 +79,15 @@ The `examples` folder has ones to copy for [one server](examples/one-server.yaml
 
 | Name | What it does | Required? | Examples |
 |---|---|---|---|
-| `ssh_login` | The hosting machine to run on. | Yes | `root@203.0.113.5`, `ubuntu@203.0.113.5` |
-| `site` | The web address of your domain [registered on Cloudflare](https://developers.cloudflare.com/registrar/get-started/register-domain/). | No | `fua.cantstopscrolling.net`, `games.example.com` |
-| `release` | The version of ForkUnderA to run from the [releases page](https://github.com/rc4l/ForkUnderA/releases). | Yes | `v0.3.4`, `v0.3.2.LINKS.0` |
-| `rcon_password` | Lets you control your game servers from inside the game, letters and numbers only. | No | `rocket42`, `MyPassword123` |
 | `broadcast_name_prefix` | Goes before the name of every game server, like `[My Clan] Duel 40`. | No | `[My Clan]`, `US East:` |
 | `broadcast_name_suffix` | Goes after the name of every game server, like `Duel 40 (US East)`. | No | `(US East)`, `- Fridays` |
-| `server_registry` | The server registry that lists your game servers, instead of the engine's default. | No | `registry.cantstopscrolling.net`, `registry.example.com:15300` |
 | `experiences` | What to host, and each can define its own `ssh_login`, `release` or `port` if it needs one. | Yes | `classicctf`, `duel40`, `rocketjump/space` |
 | `port` | The port this game server occupies. | No | `10666`, `10700` |
+| `rcon_password` | Lets you control your game servers from inside the game, letters and numbers only. | No | `rocket42`, `MyPassword123` |
+| `release` | The version of ForkUnderA to run from the [releases page](https://github.com/rc4l/ForkUnderA/releases). | Yes | `v0.3.4`, `v0.3.2.LINKS.0` |
+| `server_registry` | The server registry that lists your game servers, instead of the engine's default. | No | `registry.cantstopscrolling.net`, `registry.example.com:15300` |
+| `site` | The web address of your domain [registered on Cloudflare](https://developers.cloudflare.com/registrar/get-started/register-domain/). | No | `fua.cantstopscrolling.net`, `games.example.com` |
+| `ssh_login` | The hosting machine to run on. | Yes | `root@203.0.113.5`, `ubuntu@203.0.113.5` |
 
 ### `.env`
 
@@ -100,12 +100,12 @@ The `examples` folder has ones to copy for [one server](examples/one-server.yaml
 
 | Name | What it does | Required? | Examples |
 |---|---|---|---|
-| `name` | The broadcasted name of this game server. | No | `"Capture the Flag"`, `"My Game"` |
-| `iwad` | The preferred iwad. | Yes | `"doom2.wad"`, `"freedoom2.wad"` |
 | `files` | The mods to load, in order, each with its `md5` if the file isn't in your `wads` folder. | No | `{ "name": "mygame.wad" }`, `{ "name": "ctfcap2d.pk3", "md5": "6d4060146f9e8b7db4b620ab5bf565c7" }` |
+| `iwad` | The preferred iwad. | Yes | `"doom2.wad"`, `"freedoom2.wad"` |
 | `map` | The level to start on, if you don't want `server.cfg` to pick it. | No | `"MAP01"`, `"START"`, `"AOW02"`, `"GVH11"` |
-| `variants` | Other ways to play it, each with its own `id`, `name`, `cfg` and `files`, hosted as `mygame/hard`. | No | `{ "id": "hard", "name": "Hard Mode", "cfg": "hard.cfg" }` |
+| `name` | The broadcasted name of this game server. | No | `"Capture the Flag"`, `"My Game"` |
 | `summary`, `kind`, `gamemode` and the rest | Only used by the in-engine menu. | No | `"pvp"`, `"ctf"` |
+| `variants` | Other ways to play it, each with its own `id`, `name`, `cfg` and `files`, hosted as `mygame/hard`. | No | `{ "id": "hard", "name": "Hard Mode", "cfg": "hard.cfg" }` |
 
 ### `experiences/*/*.cfg`
 
