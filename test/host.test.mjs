@@ -104,6 +104,16 @@ test('without a site a server is started with no address for its files', async (
   assert.ok(!file.includes('FUA_MIRRORS') && !file.includes('sv_website'), file);
 });
 
+test('one’s own IWAD goes in the store every server on the host shares', async (t) => {
+  const alone = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-host-'));
+  t.after(() => fs.rmSync(alone, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(alone, 'fake'));
+  const data = Buffer.from([0, 255, 13, 10, 39, 0]);
+  const r = await publishTo(new Here(alone), [want('ctf', { game: { name: 'doom2.wad', data } }), want('rj', { game: { name: 'doom2.wad', data } })], '');
+  assert.deepEqual(r.happened, ['running ctf doom2.wad', 'running rj doom2.wad'], r.notes);
+  assert.deepEqual(fs.readFileSync(path.join(alone, 'fake.iwads/doom2.wad')), data);
+});
+
 test('a new address for the files restarts a server, and so does having none', () => {
   const old = (files) => new Map([['here', { ports: new Set([10666]), records: [{ id: 'a', release: 'v1', mark: 'm1', port: 10666, files, running: true }] }]]);
   assert.equal(compare([want('a')], old('https://old.example.com/wads'), FILES).plan[0].change, 'settings changed');

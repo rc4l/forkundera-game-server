@@ -42,6 +42,7 @@ PASSWORD=""
 REGISTRY=""
 FILES=""
 EXPERIENCE=""
+IWAD=""
 ANNOUNCE=1
 
 usage() {
@@ -62,6 +63,7 @@ Usage: host.sh [<entry>] [options]
   --image REF          override the container image
   --files URL          where the entry's files are online: this server gets them there, and so do its players
   --experience DIR     host the entry in this folder (addon.json, server.cfg) instead of the image's own
+  --iwad FILE          your own copy of the game the entry runs on, kept for every server on this box
 
 A server folder holds exactly two files:
 
@@ -107,6 +109,7 @@ while [ $# -gt 0 ]; do
 		--image)    IMAGE="${2:?--image needs a value}"; shift 2 ;;
 		--files)    FILES="${2:?--files needs a value}"; shift 2 ;;
 		--experience) EXPERIENCE="${2:?--experience needs a value}"; shift 2 ;;
+		--iwad)     IWAD="${2:?--iwad needs a value}"; shift 2 ;;
 		--private)  ANNOUNCE=0; shift ;;
 		-h|--help)  usage; exit 0 ;;
 		*)          die "unknown option: $1" ;;
@@ -242,6 +245,11 @@ mkdir -p "${LOGS_DIR}"
 SERVER_UID="$(docker run --rm --entrypoint id "${IMAGE}" -u 2>/dev/null || echo 999)"
 case "${SERVER_UID}" in ''|*[!0-9]*) SERVER_UID=999 ;; esac
 chown "${SERVER_UID}:${SERVER_UID}" "${LOGS_DIR}" 2>/dev/null || true
+
+# [rc4l] The operator's own IWAD goes in the store every server here shares, through the image so that a new store still ends up the server's to write to.
+if [ -n "${IWAD}" ]; then
+	docker run --rm -i -u 0 -v "${VOLUME}:/data" --entrypoint sh "${IMAGE}" -c 'mkdir -p /data/wads && cat > "/data/wads/$1.part" && chown --reference=/data /data/wads "/data/wads/$1.part" && mv -f "/data/wads/$1.part" "/data/wads/$1"' sh "${IWAD##*/}" < "${IWAD}" || die "could not store ${IWAD##*/}"
+fi
 
 # [rc4l] An experience of the operator's own is kept beside its compose file, readable only by the server, since its server.cfg can hold a password.
 rm -rf "${DIR}/experience"

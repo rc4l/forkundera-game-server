@@ -68,6 +68,7 @@ function outside() {
         const h = world.hosts[this.name];
         for (const s of starts) {
           world.started.push([s.id, s.name, s.files, rconPassword]);
+          world.game = s.game;
           if (world.silent) { onNote('it went quiet'); return; }
           onStep('starting', s.id, '');
           if (world.breaks === s.id) { onNote('it broke'); onStep(s.old ? 'kept' : 'failed', s.id, ''); return; }
@@ -368,11 +369,28 @@ test('without a site a missing WAD stops the run before anything is touched, and
 test('a server without its IWAD says what it runs on instead', async () => {
   servers('ssh_login: a\nrelease: v1\nexperiences:\n  ctf:\n');
   await publish();
-  assert.match(world.said, /ctf {3}running on freedoom2\.wad, because the hosting machine doesn’t have doom2\.wad\n/);
+  assert.match(world.said, /ctf {3}running on freedoom2\.wad, because there’s no doom2\.wad in the iwads folder\n/);
   servers('ssh_login: a\nrelease: v2\nexperiences:\n  ctf:\n');
   world.loads = 'doom2.wad';
   await publish();
   assert.match(world.said, /ctf {3}running\n/);
+});
+
+test('one’s own IWAD goes to the host and never online, and a server started without it is started again', async () => {
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  ctf:\n');
+  await publish();
+  assert.equal(world.game, null);
+  write('iwads/DOOM2.WAD', 'IWAD of mine');
+  world.loads = 'doom2.wad';
+  await publish();
+  assert.match(world.said, /ctf {3}settings changed\n/);
+  assert.match(world.said, /ctf {3}running\n/);
+  assert.deepEqual([world.game.name, String(world.game.data)], ['doom2.wad', 'IWAD of mine']);
+  assert.deepEqual(Object.keys(world.online), ['ctf.wad']);
+  await publish();
+  assert.match(world.said, /ctf {3}no change\n/);
+  write('experiences/ctf/wads/Doom2.wad', 'IWAD of mine');
+  await assert.rejects(publish(), /ctf: doom2\.wad is an IWAD, so move it from experiences\/ctf\/wads to the iwads folder\./);
 });
 
 test('a site can come later, and one that did not start with it has no link yet', async () => {

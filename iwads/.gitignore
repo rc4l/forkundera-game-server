@@ -1,0 +1,6 @@
+# Freedoom comes with this. IWADs you own go here too: they're only sent to your hosting machine, and never committed.
+*
+!.gitignore
+!freedoom1.wad
+!freedoom2.wad
+!FREEDOOM-LICENSE.txt

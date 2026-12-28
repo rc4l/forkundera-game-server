@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Host } from '../publish/host.mjs';
+import { Host, RUN } from '../publish/host.mjs';
 import { onScreen } from './helpers.mjs';
 
 // [rc4l] A host whose every ssh is one of these in turn: the pieces it prints, then its exit code or what went wrong.
@@ -44,6 +44,6 @@ test('a host that needs a password for root asks for it on the terminal', async 
   const steps = [], notes = [], shown = onScreen(t);
   await host.change(WORK, { onStep: (...step) => steps.push(step), onNote: (line) => notes.push(line) });
   t.mock.restoreAll();
-  assert.deepEqual(host.asked.map(([command, tty]) => [command, tty]), [['bash -s', false], ['sudo bash /home/me/.forkundera-publish.abc/run.sh; rm -rf /home/me/.forkundera-publish.abc', true]]);
+  assert.deepEqual(host.asked.map(([command, tty]) => [command, tty]), [[RUN, false], ['sudo bash /home/me/.forkundera-publish.abc/run.sh; rm -rf /home/me/.forkundera-publish.abc', true]]);
   assert.deepEqual([shown, steps, notes], [['[sudo] password: '], [['stopped', 'a', ''], ['running', 'b', 'freedoom2.wad']], ['', 'pulling']]);
 });

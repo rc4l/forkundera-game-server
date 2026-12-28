@@ -2,12 +2,13 @@
 
 <p align="center"><img src="docs/logo.png" width="480" alt="ForkUnderA"></p>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg"><img src="docs/how-it-works.svg" width="880" alt="You send your files to a web host and start the game on a game server. Browser players click your link, get the game from the web host and play on your game server. Desktop players join your game server straight from the app."></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg"><img src="docs/how-it-works.svg" width="880" alt="You send your files to a web host and tell your hosting machine what to host. The hosting machine runs your game server. Browser players click your link, get the game from the web host and play on your game server. Desktop players join your game server straight from the app."></picture></p>
 
 ## Prerequisites
 
 - A Linux server with `ssh` and `sudo` (except for Local)
-- Node.js 22 or newer on your computer (Desktop and Web)
+- [Node.js 22 or newer](https://nodejs.org/en/download) on your computer
+- An [`ssh` client](https://www.openssh.com/) on your computer
 - [Docker](https://docs.docker.com/get-started/get-docker/) on your computer (Local)
 - [Forward these ports](https://www.howtogeek.com/66214/how-to-forward-ports-on-your-router/) on your hosting machine:
 
@@ -25,7 +26,16 @@
 2. **Get a web host.** It lets people play in their browser. This example uses [Cloudflare](https://developers.cloudflare.com/r2/get-started/).
 3. **Get a domain.** It's the web address people visit to play. [Buy one from Cloudflare](https://developers.cloudflare.com/registrar/get-started/register-domain/), or [connect one you own](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/). Skip this if you don't want a web build.
 4. **Get this example.** Download it, and install [Node.js](https://nodejs.org).
-5. **Say what to host.**
+5. **Set up your experience.**
+
+   <ol type="a">
+   <li>Put IWADs you own, like <code>doom2.wad</code>, in the <code>iwads</code> folder. It comes with Freedoom, which stands in for any you don't have.</li>
+   <li>Pick a folder in <code>experiences</code>, or copy one and rename the copy to make your own.</li>
+   <li>For your own, make a <code>wads</code> folder in it and put your <code>.wad</code> and <code>.pk3</code> files there.</li>
+   <li>Then open its <code>addon.json</code> and <code>server.cfg</code> in any text editor and fill them in. <a href="#schemas">Schemas</a> explains each setting.</li>
+   </ol>
+
+6. **Say what to host.**
 
    <ol type="a">
    <li>Copy <code>servers.example.yaml</code> and name the copy <code>servers.yaml</code>.</li>
@@ -34,7 +44,7 @@
    <li>Open <code>.env</code> in any text editor and fill it in, or leave it all blank. <a href="#schemas">Schemas</a> explains each setting.</li>
    </ol>
 
-6. **Go live.**
+7. **Go live.**
 
    <ol type="a">
    <li>On your own computer, open a terminal in the example's folder and run <code>node publish.mjs</code>.</li>
@@ -62,7 +72,7 @@
 | `site` | The web address of your domain [registered on Cloudflare](https://developers.cloudflare.com/registrar/get-started/register-domain/). Leave blank if you don't want to deploy a web build. | `fua.cantstopscrolling.net`, `games.example.com` |
 | `release` | The version of ForkUnderA to run from the [releases page](https://github.com/rc4l/ForkUnderA/releases). | `v0.3.4`, `v0.3.2.LINKS.0` |
 | `rcon_password` | Lets you control your game servers from inside the game, letters and numbers only. | `rocket42`, `MyPassword123` |
-| `experiences` | What to host, and each can define its own `ssh_login`, `release` or `port` if it needs one. | `classicctf`, `rocketjump/sloth`, `mygame` |
+| `experiences` | What to host, and each can define its own `ssh_login`, `release` or `port` if it needs one. | `classicctf`, `duel40`, `rocketjump/space` |
 | `port` | The port this game server occupies. If left empty, a port will be auto assigned, ordered from top to bottom starting with `10666`. | `10666`, `10700` |
 
 ### `.env`
@@ -71,3 +81,18 @@
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | Signs in to Cloudflare for you, instead of in your browser. | `your-cloudflare-token` |
 | `SSH_KEY_FILE` | Where your `ssh` key file is, if `ssh` needs to be told. | `~/.ssh/id_ed25519`, `C:/Users/you/.ssh/id_ed25519` |
+
+### `experiences/*/addon.json`
+
+| Name | What it does | Examples |
+|---|---|---|
+| `name` | The broadcasted name of this game server. | `"Capture the Flag"`, `"My Game"` |
+| `iwad` | The preferred iwad. | `"doom2.wad"`, `"freedoom2.wad"` |
+| `files` | The mods to load, in order, each with its `md5` if the file isn't in your `wads` folder. | `{ "name": "mygame.wad" }`, `{ "name": "ctfcap2d.pk3", "md5": "6d4060146f9e8b7db4b620ab5bf565c7" }` |
+| `map` | The level to start on, if you don't want `server.cfg` to pick it. | `"MAP01"`, `"START"`, `"AOW02"`, `"GVH11"` |
+| `variants` | Other ways to play it, each with its own `id`, `name`, `cfg` and `files`, hosted as `mygame/hard`. | `{ "id": "hard", "name": "Hard Mode", "cfg": "hard.cfg" }` |
+| `summary`, `kind`, `gamemode` and the rest | Only used by the in-engine menu, so you can leave them out. | `"pvp"`, `"ctf"` |
+
+### `experiences/*/*.cfg`
+
+How the game server plays, using settings from the [Zandronum wiki](https://wiki.zandronum.com/Server_Variables). The `experiences` folder has examples for [capture the flag](experiences/classicctf/server.cfg), [deathmatch](experiences/classicdm/server.cfg), [duels](experiences/duel40/server.cfg) and [co-op](experiences/classicpve/server.cfg).

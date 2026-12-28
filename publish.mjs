@@ -13,7 +13,7 @@ import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import * as cloudflareParts from './publish/cloudflare.mjs';
 import { Mistake, parseServers, readSecrets, setUp, settle } from './publish/config.mjs';
-import { MAX_WAD, choose, isPaidGame, listName, md5, playsOwnLevels, readExperience } from './publish/experience.mjs';
+import { MAX_WAD, choose, isPaidGame, listName, md5, ownGame, playsOwnLevels, readExperience } from './publish/experience.mjs';
 import { Host, fingerprint, freePort } from './publish/host.mjs';
 import { playPage } from './publish/page.mjs';
 import * as releaseParts from './publish/release.mjs';
@@ -120,16 +120,18 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
     if (address && (await lists(e.release)).free.some(([n]) => n === x.iwad) && !['', '.gz'].some((end) => fs.existsSync(path.join(site, 'page', e.release, 'data', x.iwad + end)))) throw new Mistake(`${e.id} plays on ${x.iwad}, which links can't load yet.`);
     const files = [];
     for (const f of x.files) files.push(await wad(f, folder, e.release, e.id));
-    for (const f of fs.existsSync(folder.wads) ? fs.readdirSync(folder.wads) : []) if (!JSON.stringify(addon).toLowerCase().includes(`"${f.toLowerCase()}"`)) say(`  ${e.id}: ${f} isn't in addon.json, so it won't load.`);
+    const game = ownGame(root, addon.iwad), inWads = fs.existsSync(folder.wads) ? fs.readdirSync(folder.wads) : [];
+    if (inWads.some((f) => f.toLowerCase() === x.iwad)) throw new Mistake(`${e.id}: ${x.iwad} is an IWAD, so move it from experiences/${e.entry}/wads to the iwads folder.`);
+    for (const f of inWads) if (!JSON.stringify(addon).toLowerCase().includes(`"${f.toLowerCase()}"`)) say(`  ${e.id}: ${f} isn't in addon.json, so it won't load.`);
     const config = configs[x.cfg];
     if (config === undefined) throw new Mistake(`experiences/${e.entry} needs a ${x.cfg} that says how it plays.`);
     const sums = new Map(files.map((f) => [f.name, f.sum]));
     const fill = (list) => list?.map((f) => (sums.has(f.name) ? { ...f, md5: sums.get(f.name) } : f));
     const sends = { 'addon.json': JSON.stringify({ ...addon, files: fill(addon.files), variants: addon.variants?.map((v) => ({ ...v, files: fill(v.files) })) }), ...configs };
     wanted.push({
-      ...e, sends, name: listName(x.name, config), iwad: x.iwad,
+      ...e, sends, name: listName(x.name, config), iwad: x.iwad, game,
       page: address && { name: x.name, iwad: x.iwad, ownLevels: playsOwnLevels({ map: x.map, config, files: files.map((f) => f.data) }), files: files.map((f) => ({ name: f.name, url: `/wads/${f.name.toLowerCase()}`, size: f.data.length })) },
-      mark: fingerprint([x, sends], file.rcon_password),
+      mark: fingerprint([x, sends, ...(game ? [md5(game.data)] : [])], file.rcon_password),
     });
   }
 
@@ -224,7 +226,7 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
           if (what === 'running') { waiting.delete(id); now.get(id).loaded = loaded; }
           if (what === 'kept' || what === 'failed') failed = id;
           const { iwad } = starts.find((s) => s.id === id) ?? {};
-          if (what !== 'starting') row(id, { running: loaded && loaded.toLowerCase() !== iwad ? `running on ${loaded}, because the hosting machine doesn’t have ${iwad}` : 'running', stopped: 'stopped', kept: 'didn’t start, so it’s back as it was', failed: 'didn’t start' }[what]);
+          if (what !== 'starting') row(id, { running: loaded && loaded.toLowerCase() !== iwad ? `running on ${loaded}, because there’s no ${iwad} in the iwads folder` : 'running', stopped: 'stopped', kept: 'didn’t start, so it’s back as it was', failed: 'didn’t start' }[what]);
         },
       });
       if (failed) say(`\n${notes.join('\n')}`);

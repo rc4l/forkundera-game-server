@@ -43,6 +43,9 @@ export function readLook(out) {
   return host;
 }
 
+// [rc4l] Runs the script it's sent from a file, since bash reads one that is still arriving a byte at a time, which is slow with an IWAD in it.
+export const RUN = `bash -c 'f=$(mktemp) && cat > "$f" && bash "$f"; r=$?; rm -f "$f"; exit $r'`;
+
 const quote = (text) => `'${String(text).replaceAll("'", "'\\''")}'`;
 
 // [rc4l] The first port from 10666 up that nothing on the host has, nor its browser players' port 10000 above.
@@ -60,6 +63,7 @@ export function steps({ starts, stops, rconPassword }) {
     if (s.files) args.push('--files', s.files);
     if (s.variant) args.push('--variant', s.variant);
     if (s.name) args.push('--name', s.name);
+    if (s.game) args.push('--iwad', `iwads/${s.game.name}`);
     args.push('--experience', `experiences/${s.instance}`);
     lines.push(`start_server ${[s.id, s.instance, JSON.stringify(s.record), ...args].map(quote).join(' ')}`);
   }
@@ -116,6 +120,7 @@ export class Host {
   async change(work, { onStep, onNote }) {
     const files = { 'run.sh': steps(work), 'host.sh': fs.readFileSync(path.join(HERE, '..', 'host.sh'), 'utf8').replaceAll('\r', ''), 'on-host.sh': fs.readFileSync(path.join(HERE, 'on-host.sh'), 'utf8').replaceAll('\r', '') };
     for (const s of work.starts) for (const [name, data] of Object.entries(s.sends)) files[`experiences/${s.instance}/${name}`] = data;
+    for (const { game } of work.starts) if (game) files[`iwads/${game.name}`] = game.data;
     let asks = '';
     const onLine = (line) => {
       const at = /^@@(\w+) ?(.*)$/.exec(line);
@@ -124,7 +129,7 @@ export class Host {
       const [id, detail = ''] = at[2].split(' ');
       return onStep(at[1], id, detail);
     };
-    let { code } = await this.ssh('bash -s', { input: bundle(files), onLine });
+    let { code } = await this.ssh(RUN, { input: bundle(files), onLine });
     if (!code && /^\/[\w./-]+$/.test(asks)) ({ code } = await this.ssh(`sudo bash ${asks}/run.sh; rm -rf ${asks}`, { tty: true, onLine }));
     if (code) throw new Error(`Lost the connection to ${this.target}.`);
   }
