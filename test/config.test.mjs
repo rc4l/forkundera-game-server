@@ -40,12 +40,13 @@ experiences:
 test('a mistake names its line and what to do about it', () => {
   const says = (text, want) => assert.throws(() => settle(parseServers(text)), (e) => { assert.match(e.message, want); return true; });
   says('ssh_login fua', /line 1: This should look like "key: value"/);
-  says('server: fua', /line 1: "server" isn't a setting for the whole file\. You can use ssh_login, site, release, rcon_password, broadcast_name_prefix, broadcast_name_suffix\./);
+  says('server: fua', /line 1: "server" isn't a setting for the whole file\. You can use ssh_login, site, release, rcon_password, broadcast_name_prefix, broadcast_name_suffix, server_registry\./);
   says('ssh_login: -oProxyCommand=x', /line 1: "ssh_login" should be what you type after "ssh"/);
   says('ssh_login: a\nssh_login: b', /line 2: "ssh_login" is here twice/);
   says('rcon_password: "a b"', /line 1: "rcon_password" should be only letters and numbers/);
   says('broadcast_name_prefix: -=FUA=-', /line 1: "broadcast_name_prefix" should be text like \[My Clan\], without ", \\ or \$, that doesn’t start with \+ or -/);
   says('broadcast_name_suffix: $5', /line 1: "broadcast_name_suffix" should be text like \(US East\), without/);
+  says('server_registry: https://registry.example.com', /line 1: "server_registry" should be a server registry’s address, like registry\.example\.com/);
   says('experiences: classicctf', /line 1: Put each experience on a line of its own/);
   says('experiences:\n  - classicctf', /line 2: Leave out the dash: classicctf:/);
   says('experiences:\n  classicctf', /line 2: Put a colon after it: classicctf:/);

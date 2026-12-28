@@ -67,7 +67,7 @@ function outside() {
       async change({ starts, stops, pauses = [], restarts = [], rconPassword }, { onStep, onNote }) {
         const h = world.hosts[this.name];
         for (const s of starts) {
-          world.started.push([s.id, s.name, s.files, rconPassword]);
+          world.started.push([s.id, s.name, s.files, rconPassword, ...(s.registry ? [s.registry] : [])]);
           world.game = s.game;
           if (world.silent) { onNote('it went quiet'); return; }
           onStep('starting', s.id, '');
@@ -317,6 +317,15 @@ test('a prefix and suffix go on every server’s name, and changing one restarts
   servers(`${top}broadcast_name_prefix:\nbroadcast_name_suffix:\n${list}`);
   await publish();
   assert.deepEqual(names(), [['ctf', 'Classic CTF'], ['one', '']]);
+});
+
+test('a server registry in the file is used, and without one it’s left to the engine', async () => {
+  const text = (registry) => servers(`ssh_login: a\nrelease: v1\nserver_registry: ${registry}\nexperiences:\n  ctf:\n`), asked = () => world.started.splice(0).map((s) => s[4]);
+  for (const [registry, want] of [['', [undefined]], ['registry.example.com:15300', ['registry.example.com:15300']], ['registry.example.com:15300', []], ['', [undefined]]]) {
+    text(registry);
+    await publish();
+    assert.deepEqual(asked(), want);
+  }
 });
 
 test('stop stops the servers until the next run, and restart restarts them', async () => {

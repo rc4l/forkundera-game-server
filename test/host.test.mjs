@@ -21,7 +21,7 @@ const startedAt = (instance) => fs.readFileSync(path.join(dir, 'fake', `fua-${in
 test('servers are started, left alone, updated, put back, moved and stopped', async (t) => {
   await t.test('new ones get the first free ports', async () => {
     const mine = { 'addon.json': '{"name":"It\'s mine"}', 'server.cfg': 'sv_hostname "$HOME `x`"\n' };
-    const r = await publish([want('ctf'), want('rj/sloth', { sends: mine, name: "Sloth's" })]);
+    const r = await publish([want('ctf'), want('rj/sloth', { sends: mine, name: "Sloth's", registry: 'registry.example.com:15300' })]);
     assert.deepEqual(r.ports, { ctf: 10666, 'rj/sloth': 10667 });
     assert.deepEqual(r.happened, ['running ctf freedoom2.wad', 'running rj/sloth freedoom2.wad']);
     const ctf = compose('ctf-10666'), sloth = compose('rj-sloth-10667');
@@ -30,6 +30,7 @@ test('servers are started, left alone, updated, put back, moved and stopped', as
     assert.match(sloth, /experience:\/data\/catalogue\/rj:ro/);
     assert.match(sloth, /FUA_VARIANT: "sloth"/);
     assert.match(sloth, /FUA_NAME: "Sloth's"/);
+    assert.match(sloth, /FUA_REGISTRY: "registry\.example\.com:15300"/);
     assert.equal(fs.readFileSync(path.join(dir, 'root/instances/rj-sloth-10667/experience/server.cfg'), 'utf8'), mine['server.cfg']);
   });
 

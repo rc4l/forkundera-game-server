@@ -17,9 +17,10 @@ const RULES = {
   rcon_password: [/^[A-Za-z0-9]+$/, 'only letters and numbers'],
   broadcast_name_prefix: [/^[^"\\$\x00-\x1f+-][^"\\$\x00-\x1f]*$/, 'text like [My Clan], without ", \\ or $, that doesn’t start with + or -'],
   broadcast_name_suffix: [/^[^"\\$\x00-\x1f]+$/, 'text like (US East), without ", \\ or $'],
+  server_registry: [/^[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z0-9-]+(:[0-9]{1,5})?$/, 'a server registry’s address, like registry.example.com'],
   port: [/^[1-9][0-9]{3,4}$/, 'a number from 1024 to 55535'],
 };
-const TOP = ['ssh_login', 'site', 'release', 'rcon_password', 'broadcast_name_prefix', 'broadcast_name_suffix'];
+const TOP = ['ssh_login', 'site', 'release', 'rcon_password', 'broadcast_name_prefix', 'broadcast_name_suffix', 'server_registry'];
 const PER_EXPERIENCE = ['ssh_login', 'release', 'port'];
 
 export class Mistake extends Error {}
@@ -32,7 +33,7 @@ function valueOf(text) {
 
 // [rc4l] Node has no YAML reader, so this takes the part of YAML the template uses: "key: value" lines, with experiences and their settings indented under them.
 export function parseServers(text) {
-  const out = { ssh_login: '', site: '', release: '', rcon_password: '', broadcast_name_prefix: '', broadcast_name_suffix: '', experiences: [] };
+  const out = { ssh_login: '', site: '', release: '', rcon_password: '', broadcast_name_prefix: '', broadcast_name_suffix: '', server_registry: '', experiences: [] };
   const seen = new Set();
   let inList = false, idIndent = 0, current = null;
   text.replace(/^\uFEFF/, '').split(/\r?\n/).forEach((raw, i) => {

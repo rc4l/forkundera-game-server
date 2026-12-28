@@ -85,6 +85,7 @@ The `examples` folder has ones to copy for [one server](examples/one-server.yaml
 | `rcon_password` | Lets you control your game servers from inside the game, letters and numbers only. | No | `rocket42`, `MyPassword123` |
 | `broadcast_name_prefix` | Goes before the name of every game server, like `[My Clan] Duel 40`. | No | `[My Clan]`, `US East:` |
 | `broadcast_name_suffix` | Goes after the name of every game server, like `Duel 40 (US East)`. | No | `(US East)`, `- Fridays` |
+| `server_registry` | The server registry that lists your game servers, instead of the engine's default. | No | `registry.cantstopscrolling.net`, `registry.example.com:15300` |
 | `experiences` | What to host, and each can define its own `ssh_login`, `release` or `port` if it needs one. | Yes | `classicctf`, `duel40`, `rocketjump/space` |
 | `port` | The port this game server occupies. | No | `10666`, `10700` |
 

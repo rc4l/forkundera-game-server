@@ -65,6 +65,7 @@ export function steps({ starts, stops, pauses = [], restarts = [], rconPassword 
     if (s.files) args.push('--files', s.files);
     if (s.variant) args.push('--variant', s.variant);
     if (s.name) args.push('--name', s.name);
+    if (s.registry) args.push('--registry', s.registry);
     if (s.game) args.push('--iwad', `iwads/${s.game.name}`);
     args.push('--experience', `experiences/${s.instance}`);
     lines.push(`start_server ${[s.id, s.instance, JSON.stringify(s.record), ...args].map(quote).join(' ')}`);
