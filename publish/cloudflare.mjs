@@ -29,17 +29,17 @@ export function run(command, args, { cwd, env, quiet = false, shell = false } = 
   });
 }
 
-// [rc4l] The Worker's settings: its own free address, or the site's play, page and wads paths, which leave whatever else is on that site alone.
+// [rc4l] The Worker's settings: a name to itself, or only the site's play, page and wads paths, which leave whatever else is on that site alone.
 export function workerConfig({ site, ownDomain }) {
-  const routes = !site ? undefined : ownDomain ? [{ pattern: site, custom_domain: true }] : ['play', 'page', 'wads'].map((p) => `${site}/${p}/*`);
+  const routes = ownDomain ? [{ pattern: site, custom_domain: true }] : ['play', 'page', 'wads'].map((p) => `${site}/${p}/*`);
   return {
     name: NAME,
     main: WORKER,
     compatibility_date: '2026-01-01',
     assets: { directory: 'site', binding: 'ASSETS' },
     r2_buckets: [{ binding: 'WADS', bucket_name: BUCKET }],
-    ...(routes && { routes }),
-    workers_dev: !site,
+    routes,
+    workers_dev: false,
     preview_urls: false,
   };
 }
@@ -81,19 +81,13 @@ export class Cloudflare {
     }
   }
 
-  // [rc4l] Puts the site online and returns its address; a name nobody uses yet gets a record of its own, and one already in use only has our paths added.
+  // [rc4l] Puts the site online; a name nobody uses yet gets a record of its own, and one already in use only has our paths added.
   async deploy({ site, ownDomain, first }) {
-    const config = path.join(this.dir, 'wrangler.json'), report = path.join(this.dir, 'deploy.ndjson');
+    const config = path.join(this.dir, 'wrangler.json');
     fs.writeFileSync(path.join(this.dir, 'site', '_headers'), HEADERS);
     fs.writeFileSync(config, JSON.stringify(workerConfig({ site, ownDomain }), null, 2));
-    fs.rmSync(report, { force: true });
-    const { code, out } = await this.wrangler(['deploy', '--config', config], { quiet: !first, env: { ...this.env, WRANGLER_OUTPUT_FILE_PATH: report } });
+    const { code, out } = await this.wrangler(['deploy', '--config', config], { quiet: !first });
     if (code) throw new Error(`Cloudflare didn't take the site.\n${out}`);
-    if (site) return `https://${site}`;
-    const { targets = [] } = fs.readFileSync(report, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).findLast((l) => l.type === 'deploy') ?? {};
-    const address = targets.find((t) => t.includes('.workers.dev'));
-    if (!address) throw new Error('Cloudflare didn’t say what the site’s address is.');
-    return address.startsWith('http') ? address : `https://${address}`;
   }
 
   // [rc4l] Sends one WAD from a file of ours, whose path and name have nothing in them a tool could trip on.

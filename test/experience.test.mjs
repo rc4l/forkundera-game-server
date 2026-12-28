@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { choose, isPaidGame, levelsIn, playsOwnLevels, readList, readOwn } from '../publish/experience.mjs';
+import { choose, isPaidGame, levelsIn, listName, playsOwnLevels, readList, readOwn } from '../publish/experience.mjs';
 import { readZip } from '../publish/zip.mjs';
 import { wad, zip } from './helpers.mjs';
 
@@ -26,6 +26,13 @@ test('an experience is its shared files then the way of playing asked for, or it
   assert.throws(() => choose('mine', { files: [{ name: 'my map.wad' }] }), /Rename "my map.wad"/);
   assert.throws(() => choose('mine', { files: [{}] }), /Rename/);
   assert.equal(choose('mine', {}).iwad, '');
+});
+
+test('the server list shows an experience’s own name, unless its server.cfg has one', () => {
+  assert.equal(listName('Who Dun It?', 'sv_noexit true\n// sv_hostname is not set\n'), 'Who Dun It?');
+  assert.equal(listName('Mine', 'sv_noexit true\n  SV_HostName "Fridays"\n'), '');
+  assert.equal(listName('Mine', 'set sv_hostname Fridays'), '');
+  assert.equal(listName('+My "$5" \\ game', ''), 'My 5  game');
 });
 
 test('levels are found in WADs and in pk3s', () => {

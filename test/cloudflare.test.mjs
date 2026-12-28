@@ -13,11 +13,10 @@ const { PATH } = process.env;
 const VERSION = '4.119.0';
 let dir, said;
 
-// [rc4l] Cloudflare's tool with its answers from answers.json: the first whose key its arguments start with, as [exit code, what it prints, what it reports of a deploy]; each run is noted in ran.txt.
+// [rc4l] Cloudflare's tool with its answers from answers.json: the first whose key its arguments start with, as [exit code, what it prints]; each run is noted in ran.txt.
 const TOOL = `const fs = require('fs'), args = process.argv.slice(2).join(' ');
 fs.appendFileSync('ran.txt', args + '\\n');
-const [code, out, report] = Object.entries(JSON.parse(fs.readFileSync('answers.json'))).find(([k]) => args.startsWith(k))?.[1] ?? [0, ''];
-if (report) fs.writeFileSync(process.env.WRANGLER_OUTPUT_FILE_PATH, report.map((r) => JSON.stringify(r)).join('\\n') + '\\n');
+const [code, out] = Object.entries(JSON.parse(fs.readFileSync('answers.json'))).find(([k]) => args.startsWith(k))?.[1] ?? [0, ''];
 fs.writeSync(code ? 2 : 1, out);
 process.exitCode = code;
 `;
@@ -93,21 +92,14 @@ test('the bucket is made the first time, and what stops it is said plainly', asy
   assert.deepEqual(ran().slice(-2), ['r2 bucket list', 'r2 bucket create forkundera-wads']);
 });
 
-test('the site goes online at its own address, or at the one Cloudflare reports', async () => {
+test('the site goes online with its settings, and what stops it is said', async () => {
   install(path.join(dir, 'tools'));
-  const reports = (...targets) => answer({ deploy: [0, '', [{ type: 'version' }, { type: 'deploy', targets }]] });
-  answer({});
-  assert.equal(await cloudflare().deploy({ site: 'a.com', ownDomain: true, first: true }), 'https://a.com');
+  await cloudflare().deploy({ site: 'a.com', ownDomain: true, first: true });
+  assert.match(ran()[0], /^deploy --config .*wrangler\.json$/);
   assert.match(fs.readFileSync(path.join(dir, 'site/_headers'), 'utf8'), /Cross-Origin-Embedder-Policy: require-corp/);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'wrangler.json'), 'utf8')).workers_dev, false);
-  reports('links.me.workers.dev');
-  assert.equal(await cloudflare().deploy({ site: '' }), 'https://links.me.workers.dev');
-  reports('https://links.me.workers.dev');
-  assert.equal(await cloudflare().deploy({ site: '' }), 'https://links.me.workers.dev');
-  answer({ deploy: [0, '', [{ type: 'version' }]] });
-  await assert.rejects(cloudflare().deploy({ site: '' }), /didn’t say what the site’s address is/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'wrangler.json'), 'utf8')).routes[0].pattern, 'a.com');
   answer({ deploy: [1, 'too big'] });
-  await assert.rejects(cloudflare().deploy({ site: '' }), /Cloudflare didn't take the site\.\ntoo big/);
+  await assert.rejects(cloudflare().deploy({ site: 'a.com' }), /Cloudflare didn't take the site\.\ntoo big/);
 });
 
 test('a WAD is sent under its lower-case name', async () => {

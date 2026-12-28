@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { choose, md5 } from '../publish/experience.mjs';
-import { MAX_PAGE_FILE, download, getBuiltIn, getLists, getPage, imageOf } from '../publish/release.mjs';
+import { MAX_PAGE_FILE, checkServer, download, getBuiltIn, getLists, getPage, imageOf } from '../publish/release.mjs';
 import { zip } from './helpers.mjs';
 
 // [rc4l] The internet as { the end of an address: what it answers }, where a number is a status and anything not here is a 404.
@@ -58,6 +58,13 @@ test('a release links can’t use is refused with why', async () => {
   await refuses(/Couldn't reach github\.com: no route/);
   web = { [PAGE]: new Error('fetch failed') };
   await refuses(/Couldn't reach github\.com: fetch failed/);
+});
+
+test('a release only has to have a server where there is no web build', async () => {
+  web = { [TOKEN]: '{"token":"t"}', [IMAGE]: 200 };
+  await checkServer('v1');
+  web[IMAGE] = 404;
+  await assert.rejects(checkServer('v1'), /v1 has no server to run\. Pick one from/);
 });
 
 test('a release’s lists are read, and one without them is too old', async () => {

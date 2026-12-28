@@ -11,15 +11,14 @@ const ID = /^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)?$/;
 
 // [rc4l] What each setting may hold, and how to say so.
 const RULES = {
-  server: [/^[A-Za-z0-9_][A-Za-z0-9_.@-]*$/, 'what you type after "ssh", like fua or you@203.0.113.5'],
+  ssh_login: [/^[A-Za-z0-9_][A-Za-z0-9_.@-]*$/, 'what you type after "ssh", like root@203.0.113.5'],
   site: [/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'a website address, like games.example.com'],
   release: [/^v[0-9][A-Za-z0-9._-]*$/, 'the name of a release, like v0.3.4'],
-  name: [/^[^"\\$\x00-\x1f+-][^"\\$\x00-\x1f]*$/, 'plain text, without " \\ or $'],
-  players: [/^([1-9]|[1-5][0-9]|6[0-4])$/, 'a number from 1 to 64'],
+  rcon_password: [/^[A-Za-z0-9]+$/, 'only letters and numbers'],
   port: [/^[1-9][0-9]{3,4}$/, 'a number from 1024 to 55535'],
 };
-const TOP = ['server', 'site', 'release'];
-const PER_EXPERIENCE = ['server', 'release', 'name', 'players', 'port'];
+const TOP = ['ssh_login', 'site', 'release', 'rcon_password'];
+const PER_EXPERIENCE = ['ssh_login', 'release', 'port'];
 
 export class Mistake extends Error {}
 
@@ -31,7 +30,7 @@ function valueOf(text) {
 
 // [rc4l] Node has no YAML reader, so this takes the part of YAML the template uses: "key: value" lines, with experiences and their settings indented under them.
 export function parseServers(text) {
-  const out = { server: '', site: '', release: '', experiences: [] };
+  const out = { ssh_login: '', site: '', release: '', rcon_password: '', experiences: [] };
   const seen = new Set();
   let inList = false, idIndent = 0, current = null;
   text.replace(/^\uFEFF/, '').split(/\r?\n/).forEach((raw, i) => {
@@ -48,7 +47,7 @@ export function parseServers(text) {
       if (!allowed.includes(key)) wrong(`"${key}" isn't a setting ${where}. You can use ${allowed.join(', ')}.`);
       const clean = key === 'site' ? value.toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '') : value;
       if (clean && !RULES[key][0].test(clean)) wrong(`"${key}" should be ${RULES[key][1]}.`);
-      if (key === 'port' && (clean < 1024 || clean > 55535)) wrong(`"port" should be ${RULES.port[1]}.`);
+      if (key === 'port' && clean && (clean < 1024 || clean > 55535)) wrong(`"port" should be ${RULES.port[1]}.`);
       target[key] = clean;
     };
 
@@ -83,8 +82,8 @@ export function settle(file) {
   if (!file.experiences.length) throw new Mistake('servers.yaml: There’s nothing under "experiences:" yet. Add one, like classicctf:');
   const ports = new Map();
   return file.experiences.map((e) => {
-    const server = e.server || file.server, release = e.release || file.release;
-    if (!server) throw new Mistake(`servers.yaml: Fill in "server" with ${RULES.server[1]}.`);
+    const server = e.ssh_login || file.ssh_login, release = e.release || file.release;
+    if (!server) throw new Mistake(`servers.yaml: Fill in "ssh_login" with ${RULES.ssh_login[1]}.`);
     if (!release) throw new Mistake('servers.yaml: Fill in "release". Pick one from https://github.com/rc4l/ForkUnderA/releases');
     if (e.port) {
       const spot = `${server} ${e.port}`;
@@ -92,17 +91,15 @@ export function settle(file) {
       ports.set(spot, e.id);
     }
     const [entry, variant = ''] = e.id.split('/');
-    return { id: e.id, entry, variant, server, release, name: e.name || '', players: e.players || '', port: e.port ? Number(e.port) : 0 };
+    return { id: e.id, entry, variant, server, release, port: e.port ? Number(e.port) : 0 };
   });
 }
 
 export function readSecrets(text) {
   const env = parseEnv(text.replace(/^\uFEFF/, ''));
-  const password = env.ADMIN_PASSWORD || '';
-  if (!/^[A-Za-z0-9]*$/.test(password)) throw new Mistake('.env: ADMIN_PASSWORD can only have letters and numbers.');
   const key = env.SSH_KEY_FILE || '';
   if (/PRIVATE KEY/.test(key)) throw new Mistake('.env: SSH_KEY_FILE is where your key file is, not the key itself.');
-  return { cloudflareToken: env.CLOUDFLARE_API_TOKEN || '', sshKeyFile: key.replace(/^~(?=[\\/])/, os.homedir()), adminPassword: password };
+  return { cloudflareToken: env.CLOUDFLARE_API_TOKEN || '', sshKeyFile: key.replace(/^~(?=[\\/])/, os.homedir()) };
 }
 
 // [rc4l] Makes what's missing from the templates, and returns the names of what it made.

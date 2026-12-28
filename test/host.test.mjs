@@ -21,11 +21,11 @@ const startedAt = (instance) => fs.readFileSync(path.join(dir, 'fake', `fua-${in
 test('servers are started, left alone, updated, put back, moved and stopped', async (t) => {
   await t.test('new ones get the first free ports', async () => {
     const mine = { 'addon.json': '{"name":"It\'s mine"}', 'server.cfg': 'sv_hostname "$HOME `x`"\n' };
-    const r = await publish([want('ctf', { players: '16' }), want('rj/sloth', { sends: mine, name: "Sloth's" })]);
+    const r = await publish([want('ctf'), want('rj/sloth', { sends: mine, name: "Sloth's" })]);
     assert.deepEqual(r.ports, { ctf: 10666, 'rj/sloth': 10667 });
     assert.deepEqual(r.happened, ['running ctf freedoom2.wad', 'running rj/sloth freedoom2.wad']);
     const ctf = compose('ctf-10666'), sloth = compose('rj-sloth-10667');
-    for (const line of ['image: img:v1', 'FUA_ENTRY: "ctf"', 'FUA_PLAYERS: "16"', 'FUA_RCON: "hunter2"', `FUA_MIRRORS: "${FILES}"`, `"+sv_website", "${FILES}"`]) assert.ok(ctf.includes(line), line);
+    for (const line of ['image: img:v1', 'FUA_ENTRY: "ctf"', 'FUA_RCON: "hunter2"', `FUA_MIRRORS: "${FILES}"`, `"+sv_website", "${FILES}"`]) assert.ok(ctf.includes(line), line);
     assert.ok(!ctf.includes('catalogue'));
     assert.match(sloth, /experience:\/data\/catalogue\/rj:ro/);
     assert.match(sloth, /FUA_VARIANT: "sloth"/);
@@ -94,11 +94,21 @@ test('a port something else has is refused, and one of its own is not', () => {
   assert.equal(freePort(new Set([10666, 20667])), 10668);
 });
 
-test('a new address for the files restarts a server, except where the address is not known yet', () => {
+test('without a site a server is started with no address for its files', async (t) => {
+  const alone = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-host-'));
+  t.after(() => fs.rmSync(alone, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(alone, 'fake'));
+  const r = await publishTo(new Here(alone), [want('ctf')], '');
+  assert.deepEqual(r.happened, ['running ctf freedoom2.wad'], r.notes);
+  const file = fs.readFileSync(path.join(alone, 'root/instances/ctf-10666/docker-compose.yml'), 'utf8');
+  assert.ok(!file.includes('FUA_MIRRORS') && !file.includes('sv_website'), file);
+});
+
+test('a new address for the files restarts a server, and so does having none', () => {
   const old = (files) => new Map([['here', { ports: new Set([10666]), records: [{ id: 'a', release: 'v1', mark: 'm1', port: 10666, files, running: true }] }]]);
   assert.equal(compare([want('a')], old('https://old.example.com/wads'), FILES).plan[0].change, 'settings changed');
-  assert.equal(compare([want('a')], old(FILES), '').plan[0].change, '');
-  assert.equal(compare([want('a')], old('https://old.example.com/wads'), '').plan[0].change, 'settings changed');
+  assert.equal(compare([want('a')], old(FILES), '').plan[0].change, 'settings changed');
+  assert.equal(compare([want('a')], old(''), '').plan[0].change, '');
 });
 
 test('a host that will not say what is running is taken to be running everything', () => {

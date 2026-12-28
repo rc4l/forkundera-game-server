@@ -29,10 +29,11 @@ async function source(release, file) {
   return res.text();
 }
 
-async function hasImage(release) {
+// [rc4l] Stops at a release with no server image to run.
+export async function checkServer(release) {
   const token = (await (await ask(`https://ghcr.io/token?scope=repository:${IMAGE}:pull`)).json()).token;
   const res = await ask(`https://ghcr.io/v2/${IMAGE}/manifests/engine-${release}`, { method: 'HEAD', headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json' } });
-  return res.ok;
+  if (!res.ok) throw new Mistake(`${release} has no server to run. ${PICK}`);
 }
 
 // [rc4l] Puts the release's web page in dir unless it is there, having checked the release has all that a link needs; the folder gets its name last, so a stopped download is never taken for a whole one.
@@ -46,7 +47,7 @@ export async function getPage(release, dir) {
   if (!res.ok) throw new Error(`GitHub answered ${res.status} for ${release}'s web page.`);
   const files = readZip(Buffer.from(await res.arrayBuffer()));
   if (!files.some((f) => f.name === 'experience.js')) throw new Mistake(`${release} is too old to open links. ${PICK}`);
-  if (!await hasImage(release)) throw new Mistake(`${release} has no server to run. ${PICK}`);
+  await checkServer(release);
   const part = `${dir}.part`;
   fs.rmSync(part, { recursive: true, force: true });
   for (const f of files) {
