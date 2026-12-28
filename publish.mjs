@@ -13,7 +13,7 @@ import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import * as cloudflareParts from './publish/cloudflare.mjs';
 import { Mistake, parseServers, readSecrets, setUp, settle } from './publish/config.mjs';
-import { MAX_WAD, choose, isPaidGame, listName, md5, playsOwnLevels, readOwn, unknown } from './publish/experience.mjs';
+import { MAX_WAD, choose, isPaidGame, listName, md5, playsOwnLevels, readExperience } from './publish/experience.mjs';
 import { Host, fingerprint, freePort } from './publish/host.mjs';
 import { playPage } from './publish/page.mjs';
 import * as releaseParts from './publish/release.mjs';
@@ -57,7 +57,7 @@ async function askPerson(question) {
 }
 
 // [rc4l] The whole run, from the folder the files are in; the rest is what it talks to, which its test stands in for. Returns whether every server started.
-export async function main(root, { say = (text = '') => console.log(text), ask = askPerson, ServerHost = Host, cloudflare: { Cloudflare, isFree, onlineMd5, untilOnline } = cloudflareParts, releases: { checkServer, download, getBuiltIn, getLists, getPage, imageOf } = releaseParts } = {}) {
+export async function main(root, { say = (text = '') => console.log(text), ask = askPerson, ServerHost = Host, cloudflare: { Cloudflare, isFree, onlineMd5, untilOnline } = cloudflareParts, releases: { checkServer, download, getLists, getPage, imageOf } = releaseParts } = {}) {
   const made = setUp(root);
   if (made.includes('servers.yaml')) {
     say(`Made ${made.join(' and ')}. Fill in servers.yaml, then run this again.`);
@@ -82,9 +82,9 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
   const server = oncePer(checkServer), lists = oncePer(getLists);
   const wads = new Map();
   const wad = async (f, folder, release, id) => {
-    const mine = folder && path.join(folder.wads, f.name);
+    const mine = path.join(folder.wads, f.name);
     let data, sum = (f.md5 ?? '').toLowerCase();
-    if (mine && fs.existsSync(mine)) {
+    if (fs.existsSync(mine)) {
       if (address && fs.statSync(mine).size > MAX_WAD) throw new Mistake(`${id}: ${f.name} is over 315 MB, which is more than Cloudflare's tool can send.`);
       data = fs.readFileSync(mine);
       sum = md5(data);
@@ -116,19 +116,17 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
   const wanted = [];
   for (const e of listed) {
     await (address ? page : server)(e.release);
-    const folder = readOwn(root, e.entry), own = folder?.addon && folder;
-    const x = own ? choose(e.id, own.addon) : await getBuiltIn(e.release, e.id, choose);
-    if (!x) throw unknown(e.entry, e.release, folder);
+    const folder = readExperience(root, e.entry), { addon, configs } = folder, x = choose(e.id, addon);
     if (!x.iwad) throw new Mistake(`${e.id}: addon.json needs an "iwad", like "doom2.wad".`);
     if (address && (await lists(e.release)).free.some(([n]) => n === x.iwad) && !['', '.gz'].some((end) => fs.existsSync(path.join(site, 'page', e.release, 'data', x.iwad + end)))) throw new Mistake(`${e.id} plays on ${x.iwad}, which links can't load yet.`);
     const files = [];
     for (const f of x.files) files.push(await wad(f, folder, e.release, e.id));
-    if (own) for (const f of fs.existsSync(own.wads) ? fs.readdirSync(own.wads) : []) if (!JSON.stringify(own.addon).toLowerCase().includes(`"${f.toLowerCase()}"`)) say(`  ${e.id}: ${f} isn't in addon.json, so it won't load.`);
-    const config = own ? own.configs[x.cfg] : x.config;
-    if (own && config === undefined) throw new Mistake(`experiences/${e.entry} needs a ${x.cfg} that says how it plays.`);
+    for (const f of fs.existsSync(folder.wads) ? fs.readdirSync(folder.wads) : []) if (!JSON.stringify(addon).toLowerCase().includes(`"${f.toLowerCase()}"`)) say(`  ${e.id}: ${f} isn't in addon.json, so it won't load.`);
+    const config = configs[x.cfg];
+    if (config === undefined) throw new Mistake(`experiences/${e.entry} needs a ${x.cfg} that says how it plays.`);
     const sums = new Map(files.map((f) => [f.name, f.sum]));
     const fill = (list) => list?.map((f) => (sums.has(f.name) ? { ...f, md5: sums.get(f.name) } : f));
-    const sends = own && { 'addon.json': JSON.stringify({ ...own.addon, files: fill(own.addon.files), variants: own.addon.variants?.map((v) => ({ ...v, files: fill(v.files) })) }), ...own.configs };
+    const sends = { 'addon.json': JSON.stringify({ ...addon, files: fill(addon.files), variants: addon.variants?.map((v) => ({ ...v, files: fill(v.files) })) }), ...configs };
     wanted.push({
       ...e, sends, name: listName(x.name, config),
       page: address && { name: x.name, iwad: x.iwad, ownLevels: playsOwnLevels({ map: x.map, config, files: files.map((f) => f.data) }), files: files.map((f) => ({ name: f.name, url: `/wads/${f.name.toLowerCase()}`, size: f.data.length })) },

@@ -17,14 +17,14 @@ release: v0.3.4
 # Blank: nobody can control them that way.
 rcon_password:
 
-# What to host, one line each.
-# Built-in ones, like classicctf, need no files.
-# Your own go in the experiences folder, which
-# is next to this file:
+# What to host, one line each. Each one is a
+# folder in experiences, next to this file.
+# Copy one of those to make your own:
 #
 #   servers.yaml       this file
 #   experiences/
-#     mygame/
+#     classicctf/      comes with this
+#     mygame/          your own
 #       addon.json     what to load
 #       server.cfg     how it plays
 #       wads/          your .wad and .pk3 files

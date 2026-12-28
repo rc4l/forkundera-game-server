@@ -1,6 +1,7 @@
 # Generated per-instance compose files live under /opt on the host, not here.
 
 # Yours alone: what you host, your secrets, and what publish.mjs keeps between runs.
+# The experiences that come with this were added with "git add -f".
 /servers.yaml
 /.env
 /experiences/

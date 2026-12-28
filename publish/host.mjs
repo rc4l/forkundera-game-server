@@ -60,7 +60,7 @@ export function steps({ starts, stops, rconPassword }) {
     if (s.files) args.push('--files', s.files);
     if (s.variant) args.push('--variant', s.variant);
     if (s.name) args.push('--name', s.name);
-    if (s.sends) args.push('--experience', `experiences/${s.instance}`);
+    args.push('--experience', `experiences/${s.instance}`);
     lines.push(`start_server ${[s.id, s.instance, JSON.stringify(s.record), ...args].map(quote).join(' ')}`);
   }
   for (const s of stops) lines.push(`stop_server ${quote(s.id)} ${quote(s.instance)}`);
@@ -115,7 +115,7 @@ export class Host {
   // [rc4l] Starts and stops what's asked, telling onStep of each ('starting', 'running', 'kept', 'failed', 'stopped'), and onNote of the rest.
   async change(work, { onStep, onNote }) {
     const files = { 'run.sh': steps(work), 'host.sh': fs.readFileSync(path.join(HERE, '..', 'host.sh'), 'utf8').replaceAll('\r', ''), 'on-host.sh': fs.readFileSync(path.join(HERE, 'on-host.sh'), 'utf8').replaceAll('\r', '') };
-    for (const s of work.starts) for (const [name, data] of Object.entries(s.sends ?? {})) files[`experiences/${s.instance}/${name}`] = data;
+    for (const s of work.starts) for (const [name, data] of Object.entries(s.sends)) files[`experiences/${s.instance}/${name}`] = data;
     let asks = '';
     const onLine = (line) => {
       const at = /^@@(\w+) ?(.*)$/.exec(line);

@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { choose, md5 } from '../publish/experience.mjs';
-import { MAX_PAGE_FILE, checkServer, download, getBuiltIn, getLists, getPage, imageOf } from '../publish/release.mjs';
+import { md5 } from '../publish/experience.mjs';
+import { MAX_PAGE_FILE, checkServer, download, getLists, getPage, imageOf } from '../publish/release.mjs';
 import { zip } from './helpers.mjs';
 
 // [rc4l] The internet as { the end of an address: what it answers }, where a number is a status and anything not here is a 404.
@@ -74,14 +74,6 @@ test('a release’s lists are read, and one without them is too old', async () =
   await assert.rejects(getLists('v1'), /v1 is too old to open links/);
   web['iwadversions.txt'] = 503;
   await assert.rejects(getLists('v1'), /GitHub answered 503 for config\/iwadversions\.txt/);
-});
-
-test('a built-in experience comes with how it plays', async () => {
-  web = { 'catalogue/ctf/addon.json': '{"name":"CTF","iwad":"doom2.wad"}', 'catalogue/ctf/server.cfg': 'addmap map01' };
-  assert.deepEqual(await getBuiltIn('v1', 'ctf', choose), { name: 'CTF', iwad: 'doom2.wad', map: '', cfg: 'server.cfg', files: [], config: 'addmap map01' });
-  delete web['catalogue/ctf/server.cfg'];
-  assert.equal((await getBuiltIn('v1', 'ctf', choose)).config, '');
-  assert.equal(await getBuiltIn('v1', 'nope', choose), null);
 });
 
 test('a WAD comes from the first mirror that has the right one', async (t) => {

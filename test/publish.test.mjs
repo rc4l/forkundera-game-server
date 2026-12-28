@@ -22,6 +22,10 @@ let root, world;
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-publish-'));
   for (const f of ['servers.example.yaml', '.env.example']) fs.copyFileSync(path.join(REPO, f), path.join(root, f));
+  for (const id of ['ctf', 'one', 'two', 'three', 'stock', 'mega']) {
+    write(`experiences/${id}/addon.json`, JSON.stringify({ name: 'Classic CTF', iwad: id === 'mega' ? 'megagame.wad' : 'doom2.wad', files: id === 'stock' ? [] : [{ name: 'CTF.wad', md5: md5(LEVEL) }] }));
+    write(`experiences/${id}/server.cfg`, '');
+  }
   // [rc4l] The outside: WADs online by name, the sites that are up, each deploy's pages, each host's servers, and what each was started with.
   world = { online: {}, up: new Set(), deploys: [], hosts: {}, started: [], breaks: '', loads: 'freedoom2.wad', said: '', answer: 'y', asked: 0 };
 });
@@ -40,7 +44,6 @@ function outside() {
       imageOf: (r) => `img:${r}`,
       getPage: async (release, dir) => { if (release === 'v0') throw new Mistake('v0 is too old'); fs.mkdirSync(path.join(dir, 'data'), { recursive: true }); fs.writeFileSync(path.join(dir, 'index.html'), INDEX); fs.writeFileSync(path.join(dir, 'data/freedoom2.wad.gz'), ''); },
       getLists: async () => ({ free: readList('freedoom2.wad | - | a\nmegagame.wad | - | b'), paid: readList('doom2.wad | - | c'), mirrors: ['https://mirror'] }),
-      getBuiltIn: async (release, id) => (/^(mine|nope)$/.test(id) ? null : { name: 'Classic CTF', iwad: id === 'mega' ? 'megagame.wad' : 'doom2.wad', map: '', cfg: 'server.cfg', files: id === 'stock' ? [] : [{ name: 'CTF.wad', md5: md5(LEVEL) }], config: '' }),
       download: async (f, mirrors) => { world.mirrors = mirrors; return world.lost ? null : LEVEL; },
     },
     cloudflare: {
@@ -180,7 +183,7 @@ test('what can’t go online is refused before anything is touched', async () =>
   servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  mega:\n');
   await refuses(/mega plays on megagame\.wad, which links can't load yet/);
   servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  nope:\n');
-  await refuses(/v1 has no built-in experience called nope, and there's no experiences\/nope folder/);
+  await refuses(/There's no experiences\/nope folder\./);
   servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  mine:\n');
   fs.mkdirSync(path.join(root, 'experiences/mine'), { recursive: true });
   await refuses(/needs an addon\.json that says what to load, like this/);
@@ -301,7 +304,7 @@ test('a changed WAD needs a new name once the old one is online', async () => {
   await assert.rejects(publish(), /mine\.wad has changed, but servers may still need the one that's online/);
 });
 
-test('a built-in one whose WAD no mirror has takes it from the person’s folder', async () => {
+test('one whose WAD no mirror has takes it from its folder', async () => {
   servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  ctf:\n');
   world.lost = true;
   await assert.rejects(publish(), /ctf: No mirror has CTF\.wad\. If you have it, put it in experiences\/ctf\/wads\./);
