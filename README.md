@@ -104,8 +104,8 @@ The `examples` folder has ones to copy for [one server](examples/one-server.yaml
 | `iwad` | The preferred iwad. | Yes | `"doom2.wad"`, `"freedoom2.wad"` |
 | `map` | The level to start on, if you don't want `server.cfg` to pick it. | No | `"MAP01"`, `"START"`, `"AOW02"`, `"GVH11"` |
 | `name` | The broadcasted name of this game server. | No | `"Capture the Flag"`, `"My Game"` |
-| `summary`, `kind`, `gamemode` and the rest | Only used by the in-engine menu. | No | `"pvp"`, `"ctf"` |
 | `variants` | Other ways to play it, each with its own `id`, `name`, `cfg` and `files`, hosted as `mygame/hard`. | No | `{ "id": "hard", "name": "Hard Mode", "cfg": "hard.cfg" }` |
+| `summary`, `kind`, `gamemode` and the rest | Only used by the in-engine menu. | No | `"pvp"`, `"ctf"` |
 
 ### `experiences/*/*.cfg`
 
