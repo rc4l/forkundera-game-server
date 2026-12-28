@@ -17,14 +17,14 @@ export function wad(lumps, magic = 'PWAD') {
   return Buffer.concat([head, dir]);
 }
 
-// [rc4l] A zip of { name: data }, each packed.
-export function zip(files) {
+// [rc4l] A zip of { name: data }, each packed, or put in as it is and labelled with another method.
+export function zip(files, method = 8) {
   const parts = [], central = [];
   let at = 0;
   for (const [name, data] of Object.entries(files)) {
-    const packed = zlib.deflateRawSync(data), n = Buffer.from(name);
-    const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8); local.writeUInt32LE(packed.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(n.length, 26);
-    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(packed.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    const packed = method === 8 ? zlib.deflateRawSync(data) : data, n = Buffer.from(name);
+    const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(method, 8); local.writeUInt32LE(packed.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(method, 10); c.writeUInt32LE(packed.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
     parts.push(local, n, packed); central.push(c, n); at += 30 + n.length + packed.length;
   }
   const dir = Buffer.concat(central), end = Buffer.alloc(22);
@@ -55,4 +55,11 @@ export async function publishTo(host, wanted, files, imageOf = (release) => `img
   const starts = plan.filter((p) => p.change).map((p) => ({ ...p, image: imageOf(p.release), files, record: { id: p.id, release: p.release, port: p.port, mark: p.mark, files, page: p.page } }));
   if (starts.length || stops.length) await host.change({ starts, stops, adminPassword: 'hunter2' }, { onStep: (what, id, detail) => what !== 'starting' && happened.push([what, id, detail].filter(Boolean).join(' ')), onNote: (l) => notes.push(l) });
   return { plan: Object.fromEntries(plan.map((p) => [p.id, p.change])), ports: Object.fromEntries(plan.map((p) => [p.id, p.port])), happened, notes: notes.join('\n') };
+}
+
+// [rc4l] Keeps what is written on the terminal from now on, except the test runner's own reports, which go the same way as bytes.
+export function onScreen(t) {
+  const shown = [], write = process.stdout.write.bind(process.stdout);
+  t.mock.method(process.stdout, 'write', (text, ...rest) => (typeof text === 'string' ? !!shown.push(text) : write(text, ...rest)));
+  return shown;
 }

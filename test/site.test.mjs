@@ -41,3 +41,9 @@ test('the Worker sends WADs by any case of their name and page files kept gzippe
   assert.equal((await ask('/page/v1/none.js')).status, 404);
   assert.equal((await ask('/play/none')).status, 404);
 });
+
+test('the Worker passes on “not changed”, and sends a WAD that was stored without its md5', async () => {
+  const env = { WADS: { head: async () => ({ size: 3, checksums: {} }) }, ASSETS: { fetch: async () => new Response(null, { status: 304 }) } };
+  assert.equal((await worker.fetch(new Request('https://x/page/v1/engine.wasm'), env)).status, 304);
+  assert.equal((await worker.fetch(new Request('https://x/wads/a.wad', { method: 'HEAD' }), env)).headers.get('x-md5'), '');
+});

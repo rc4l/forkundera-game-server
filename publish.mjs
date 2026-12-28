@@ -242,9 +242,13 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
   return !failed;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { if (!await main(path.dirname(fileURLToPath(import.meta.url)))) process.exitCode = 1; } catch (e) {
+// [rc4l] Does the run when this file is the script that was started, and not when a test loads it.
+export async function start(script, run = main) {
+  const here = fileURLToPath(import.meta.url);
+  if (!script || path.resolve(script) !== here) return;
+  try { if (!await run(path.dirname(here))) process.exitCode = 1; } catch (e) {
     console.error(`\n${e.message}`);
     process.exitCode = 1;
   }
 }
+await start(process.argv[1]);
