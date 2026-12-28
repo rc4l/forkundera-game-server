@@ -4,10 +4,11 @@ box() { sed -n 's/.*container_name: //p' "$1"; }
 case "$1" in
 	compose)
 		[ "$2" = version ] && exit 0
-		file="$3"; name="$(box "${file}")"
+		file="$3"; [ -f "${file}" ] || { echo "no such file: ${file}"; exit 1; }
+		name="$(box "${file}")"
 		case "$4" in
 			up) rm -rf "${FAKE}/${name}"; mkdir -p "${FAKE}/${name}"; cp "${file}" "${FAKE}/${name}/compose"; date +%s%N > "${FAKE}/${name}/started" ;;
-			down) rm -rf "${FAKE}/${name}" ;;
+			down|stop) rm -rf "${FAKE}/${name}" ;;
 		esac ;;
 	run) case "$*" in *"/data/wads"*) mkdir -p "${FAKE}.iwads"; cat > "${FAKE}.iwads/${*: -1}" ;; *) echo 999 ;; esac ;;
 	ps) ls "${FAKE}" ;;

@@ -1,0 +1,12 @@
+# The same text around every game server's name.
+# These two show up as:
+#   [My Clan] Duel 40 (US East)
+#   [My Clan] Super Demon (US East)
+ssh_login: root@203.0.113.5
+release: v0.3.4
+broadcast_name_prefix: [My Clan]
+broadcast_name_suffix: (US East)
+
+experiences:
+  duel40:
+  superdemon:

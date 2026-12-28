@@ -18,13 +18,14 @@ for d in "$R"/instances/*/; do [ -d "$d" ] && echo "@@port $(basename "$d" | sed
 ss -Htuln 2>/dev/null | awk '{print $5}' | sed 's/.*:/@@port /' | sort -u
 if up=$(docker ps --format '{{.Names}}' 2>/dev/null || sudo -n docker ps --format '{{.Names}}' 2>/dev/null); then echo "@@docker"; for n in $up; do echo "@@up $n"; done; fi
 for f in "$R"/published/*; do [ -f "$f" ] && echo "@@record $(basename "$f") $(tr '\\n' ' ' < "$f")"; done
+for f in "$R"/stopped/*; do [ -f "$f" ] && echo "@@stopped $(basename "$f")"; done
 true
 `;
 
 // [rc4l] LOOK's answer read: each record is its JSON, then the game file the server started on.
 export function readLook(out) {
   const host = { machine: '', ip: '', ports: new Set(), records: [] };
-  const up = new Set();
+  const up = new Set(), stopped = new Set();
   let canTell = false;
   for (const line of out.split(/\r?\n/)) {
     const at = /^@@(\w+) ?(.*)$/.exec(line);
@@ -34,12 +35,13 @@ export function readLook(out) {
     if (what === 'port' && /^\d+$/.test(rest)) host.ports.add(Number(rest));
     if (what === 'docker') canTell = true;
     if (what === 'up') up.add(rest.trim());
+    if (what === 'stopped') stopped.add(rest.trim());
     if (what === 'record') {
       const cut = rest.indexOf(' '), end = rest.lastIndexOf('}') + 1;
       host.records.push({ instance: rest.slice(0, cut), ...JSON.parse(rest.slice(cut + 1, end)), loaded: rest.slice(end).trim() });
     }
   }
-  for (const r of host.records) r.running = !canTell || up.has(`fua-${r.instance}`);
+  for (const r of host.records) r.running = canTell ? up.has(`fua-${r.instance}`) : !stopped.has(r.instance);
   return host;
 }
 
@@ -56,18 +58,19 @@ export function freePort(taken) {
 }
 
 // [rc4l] The commands on-host.sh runs, in order: each server to start, then the ones to stop.
-export function steps({ starts, stops, rconPassword }) {
+export function steps({ starts, stops, pauses = [], restarts = [], rconPassword }) {
   const lines = ['cd "$(dirname "$0")" || exit 1', `export FUA_RCON=${quote(rconPassword)}`, '. ./on-host.sh'];
   for (const s of starts) {
     const args = [s.entry, '--port', s.port, '--image', s.image];
     if (s.files) args.push('--files', s.files);
     if (s.variant) args.push('--variant', s.variant);
     if (s.name) args.push('--name', s.name);
+    if (s.registry) args.push('--registry', s.registry);
     if (s.game) args.push('--iwad', `iwads/${s.game.name}`);
     args.push('--experience', `experiences/${s.instance}`);
     lines.push(`start_server ${[s.id, s.instance, JSON.stringify(s.record), ...args].map(quote).join(' ')}`);
   }
-  for (const s of stops) lines.push(`stop_server ${quote(s.id)} ${quote(s.instance)}`);
+  for (const [what, list] of Object.entries({ stop_server: stops, pause_server: pauses, restart_server: restarts })) for (const s of list) lines.push(`${what} ${quote(s.id)} ${quote(s.instance)}`);
   return `${lines.join('\n')}\n`;
 }
 

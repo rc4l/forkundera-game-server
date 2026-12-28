@@ -35,6 +35,14 @@ test('the server list shows an experience’s own name, unless its server.cfg ha
   assert.equal(listName('+My "$5" \\ game', ''), 'My 5  game');
 });
 
+test('a prefix and suffix go around whichever name the server has', () => {
+  assert.equal(listName('Capture the Flag', '', '[My Clan]', '(US East)'), '[My Clan] Capture the Flag (US East)');
+  assert.equal(listName('Mine', '', '', '- Fridays'), 'Mine - Fridays');
+  assert.equal(listName('Mine', 'sv_hostname "First"\nsv_hostname "\\c[Red]Friday \\cGnights" // weekly\n', '[My Clan]'), '[My Clan] Friday nights');
+  assert.equal(listName('Mine', 'set sv_hostname Fridays\r\n', '[My Clan]'), '[My Clan] Fridays');
+  assert.equal(listName('Mine', 'sv_hostname ""\n', '[My Clan]'), '[My Clan] Mine');
+});
+
 test('levels are found in WADs and in pk3s', () => {
   assert.deepEqual(levelsIn(wad(['MAP01', 'THINGS', 'LINEDEFS', 'MAP02', 'TEXTMAP', 'ENDMAP'])), ['MAP01', 'MAP02']);
   assert.deepEqual(levelsIn(zip({ 'maps/dm1.wad': wad([]), 'inner.wad': wad(['E1M1', 'THINGS']), 'readme.txt': Buffer.from('hi') })), ['DM1', 'E1M1']);

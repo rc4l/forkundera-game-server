@@ -63,17 +63,22 @@ function outside() {
     },
     ServerHost: class {
       constructor(name) { this.name = name; world.hosts[name] ??= { machine: name, records: [] }; }
-      async look() { const h = world.hosts[this.name]; if (h.down) throw new Error('no answer'); return { machine: h.machine, ip: h.ip ?? '203.0.113.5', ports: new Set(h.records.map((r) => r.port)), records: h.records.map((r) => ({ ...r, running: true })) }; }
-      async change({ starts, stops, rconPassword }, { onStep, onNote }) {
+      async look() { const h = world.hosts[this.name]; if (h.down) throw new Error('no answer'); return { machine: h.machine, ip: h.ip ?? '203.0.113.5', ports: new Set(h.records.map((r) => r.port)), records: h.records.map((r) => ({ running: true, ...r })) }; }
+      async change({ starts, stops, pauses = [], restarts = [], rconPassword }, { onStep, onNote }) {
         const h = world.hosts[this.name];
         for (const s of starts) {
-          world.started.push([s.id, s.name, s.files, rconPassword]);
+          world.started.push([s.id, s.name, s.files, rconPassword, ...(s.registry ? [s.registry] : [])]);
           world.game = s.game;
           if (world.silent) { onNote('it went quiet'); return; }
           onStep('starting', s.id, '');
           if (world.breaks === s.id) { onNote('it broke'); onStep(s.old ? 'kept' : 'failed', s.id, ''); return; }
           h.records = [...h.records.filter((r) => r.id !== s.id), { instance: s.instance, ...JSON.parse(JSON.stringify(s.record)), loaded: world.loads }];
           onStep('running', s.id, world.loads);
+        }
+        for (const s of [...pauses, ...restarts]) {
+          if (world.breaks === s.id) { onNote('it broke'); onStep('failed', s.id, ''); continue; }
+          h.records.find((r) => r.id === s.id).running = restarts.includes(s);
+          onStep(restarts.includes(s) ? 'restarted' : 'stopped', s.id, '');
         }
         for (const s of stops) { h.records = h.records.filter((r) => r.id !== s.id); onStep('stopped', s.id, ''); }
       }
@@ -289,10 +294,77 @@ test('it runs when it is the script that was started, and says so when it fails'
   assert.equal(await starts(script, () => false), 1);
   assert.equal(await starts(script, () => { throw new Mistake('Fill in "ssh_login"'); }), 1);
   assert.deepEqual([ran.length, path.relative(ran[0], REPO), printed], [3, '', ['\nFill in "ssh_login"']]);
+  let told;
+  await start(script, async (dir, what) => { told = what; return true; }, ['stop', 'ctf', 'one']);
+  assert.deepEqual(told, { command: 'stop', names: ['ctf', 'one'] });
 
   for (const f of ['publish.mjs', 'publish']) fs.cpSync(path.join(REPO, f), path.join(root, f), { recursive: true });
   const { status, stdout } = spawnSync(process.execPath, ['publish.mjs'], { cwd: root, encoding: 'utf8' });
   assert.deepEqual([status, stdout], [0, 'Made servers.yaml and .env. Fill in servers.yaml, then run this again.\n']);
+});
+
+test('a prefix and suffix go on every server’s name, and changing one restarts them', async () => {
+  const top = 'ssh_login: a\nrelease: v1\n', list = 'experiences:\n  ctf:\n  one:\n', names = () => world.started.splice(0).map(([id, name]) => [id, name]);
+  write('experiences/one/server.cfg', 'sv_hostname "Fridays"\n');
+  servers(top + list);
+  await publish();
+  assert.deepEqual(names(), [['ctf', 'Classic CTF'], ['one', '']]);
+  servers(`${top}broadcast_name_prefix: [My Clan]\nbroadcast_name_suffix: (US East)\n${list}`);
+  await publish();
+  assert.deepEqual(names(), [['ctf', '[My Clan] Classic CTF (US East)'], ['one', '[My Clan] Fridays (US East)']]);
+  await publish();
+  assert.deepEqual(names(), []);
+  servers(`${top}broadcast_name_prefix:\nbroadcast_name_suffix:\n${list}`);
+  await publish();
+  assert.deepEqual(names(), [['ctf', 'Classic CTF'], ['one', '']]);
+});
+
+test('a server registry in the file is used, and without one it’s left to the engine', async () => {
+  const text = (registry) => servers(`ssh_login: a\nrelease: v1\nserver_registry: ${registry}\nexperiences:\n  ctf:\n`), asked = () => world.started.splice(0).map((s) => s[4]);
+  for (const [registry, want] of [['', [undefined]], ['registry.example.com:15300', ['registry.example.com:15300']], ['registry.example.com:15300', []], ['', [undefined]]]) {
+    text(registry);
+    await publish();
+    assert.deepEqual(asked(), want);
+  }
+});
+
+test('stop stops the servers until the next run, and restart restarts them', async () => {
+  servers('ssh_login: a\nrelease: v1\nexperiences:\n  ctf:\n  one:\n    ssh_login: b\n  two:\n    port: 10700\n');
+  assert.ok(await publish({ command: 'stop' }));
+  assert.match(world.said, /^No game servers are running\.\n$/);
+  await publish();
+  assert.ok(await publish({ command: 'stop' }));
+  assert.equal(world.said, '\n  ctf   will be stopped\n  two   will be stopped\n  one   will be stopped\n\nThis disconnects anyone playing on them.\n\n  ctf   stopped\n  two   stopped\n  one   stopped\n');
+  assert.ok(await publish({ command: 'stop' }));
+  assert.match(world.said, /No game servers are running/);
+  await publish();
+  assert.match(world.said, /ctf {3}stopped, will start again\n {2}one {3}stopped, will start again\n {2}two {3}stopped, will start again/);
+  assert.match(world.said, /two {3}connect 203\.0\.113\.5:10700\n$/);
+  assert.ok(await publish({ command: 'restart', names: ['one'] }));
+  assert.equal(world.said, '\n  one   will be restarted\n\nThis disconnects anyone playing on them.\n\n  one   restarted\n');
+  world.answer = 'n';
+  assert.ok(await publish({ command: 'restart' }));
+  assert.match(world.said, /ctf {3}will be restarted\n(.*\n){4}Nothing was changed\.\n$/);
+});
+
+test('stop works with nothing left in the file, and says what went wrong', async () => {
+  servers('ssh_login: a\nrelease: v1\nexperiences:\n  ctf:\n  one:\n');
+  await publish();
+  await assert.rejects(publish({ command: 'halt' }), /There's no "halt" command\. You can use stop or restart\./);
+  await assert.rejects(publish({ command: 'stop', names: ['three'] }), /three isn't one of your game servers\. You have ctf, one\./);
+  world.breaks = 'ctf';
+  assert.equal(await publish({ command: 'restart' }), false);
+  assert.match(world.said, /ctf {3}didn’t restart\n {2}one {3}restarted\n\nit broke\n$/);
+  world.breaks = '';
+  servers('ssh_login: b\nrelease: v1\nexperiences:\n');
+  world.hosts.b = { machine: 'a', records: world.hosts.a.records };
+  assert.ok(await publish({ command: 'stop', names: ['ctf'] }));
+  assert.equal(world.said.match(/ctf {3}stopped/g).length, 1, 'one host under two names is one host');
+  world.hosts.a.down = true;
+  world.hosts.b = { machine: '', records: [] };
+  assert.equal(await publish({ command: 'stop' }), false);
+  assert.match(world.said, /no answer\nNo game servers are running/);
+  await assert.rejects(publish({ command: 'stop', names: ['ctf'] }), /ctf isn't one of your game servers\.$/);
 });
 
 test('a changed WAD needs a new name once the old one is online', async () => {

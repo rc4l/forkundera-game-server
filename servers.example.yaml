@@ -17,6 +17,17 @@ release: v0.3.4
 # Blank: nobody can control them that way.
 rcon_password:
 
+# Goes before and after the name of every game
+# server, so you don't have to edit each experience.
+# Like [My Clan] and (US East)
+# Leave these blank to use the names as they are.
+broadcast_name_prefix:
+broadcast_name_suffix:
+
+# Which server registry lists your game servers.
+# Leave this blank to use ForkUnderA's own.
+server_registry:
+
 # What to host, one line each. Each one is a
 # folder in experiences, next to this file.
 # Copy one of those to make your own:

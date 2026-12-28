@@ -1,0 +1,8 @@
+# Game servers people can join in their browser too.
+ssh_login: root@203.0.113.5
+site: games.example.com
+release: v0.3.4
+
+experiences:
+  classicctf:
+  duel40:

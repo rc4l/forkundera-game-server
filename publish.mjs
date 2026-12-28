@@ -5,6 +5,8 @@
 // [rc4l] Puts every experience in servers.yaml online: its WADs and page on Cloudflare, its server on a host you can ssh to, and a link to it.
 //
 //   node publish.mjs
+//   node publish.mjs stop [name...]
+//   node publish.mjs restart [name...]
 //
 // [rc4l] The first run makes servers.yaml and .env to fill in. After that, run it whenever you change them: only what changed is restarted.
 import fs from 'node:fs';
@@ -51,20 +53,52 @@ export function compare(wanted, hosts, files) {
   return { plan, stops };
 }
 
+// [rc4l] Stops or restarts the servers this command made, all of them or the ones named, without looking at what the file says about them. Returns whether every one did.
+async function control(command, names, { servers, link, say, agrees }) {
+  const hosts = [];
+  let ok = true;
+  for (const server of servers) {
+    const to = link(server);
+    try {
+      const host = await to.look();
+      if (!host.machine || !hosts.some((h) => h.machine === host.machine)) hosts.push({ ...host, to });
+    } catch (e) { ok = false; say(`  ${e.message}`); }
+  }
+  const all = hosts.flatMap((h) => h.records), unknown = names.find((n) => !all.some((r) => r.id === n));
+  if (unknown) throw new Mistake(`${unknown} isn't one of your game servers.${all.length ? ` You have ${all.map((r) => r.id).join(', ')}.` : ''}`);
+  const picked = (r) => (names.length ? names.includes(r.id) : command === 'restart' || r.running);
+  const width = Math.max(0, ...all.map((r) => r.id.length)) + 3;
+  const row = (id, text) => say(`  ${id.padEnd(width)}${text}`);
+  if (!all.some(picked)) { say('No game servers are running.'); return ok; }
+  say();
+  for (const r of all.filter(picked)) row(r.id, command === 'stop' ? 'will be stopped' : 'will be restarted');
+  say('\nThis disconnects anyone playing on them.');
+  if (!await agrees()) return true;
+  say();
+  for (const { to, records } of hosts) {
+    const work = { starts: [], stops: [], pauses: [], restarts: [], rconPassword: '' }, waiting = new Set(records.filter(picked).map((r) => r.id)), notes = [];
+    work[command === 'stop' ? 'pauses' : 'restarts'] = records.filter(picked);
+    if (!waiting.size) continue;
+    await to.change(work, { onNote: (line) => notes.push(line), onStep: (what, id) => { if (what !== 'failed') waiting.delete(id); row(id, what === 'failed' ? `didn’t ${command}` : what); } });
+    if (waiting.size) { ok = false; say(`\n${notes.join('\n')}`); }
+  }
+  return ok;
+}
+
 async function askPerson(question) {
   const ask = readline.createInterface({ input: process.stdin, output: process.stdout });
   try { return await ask.question(question); } finally { ask.close(); }
 }
 
 // [rc4l] The whole run, from the folder the files are in; the rest is what it talks to, which its test stands in for. Returns whether every server started.
-export async function main(root, { say = (text = '') => console.log(text), ask = askPerson, ServerHost = Host, cloudflare: { Cloudflare, isFree, onlineMd5, untilOnline } = cloudflareParts, releases: { checkServer, download, getLists, getPage, imageOf } = releaseParts } = {}) {
+export async function main(root, { command = '', names = [], say = (text = '') => console.log(text), ask = askPerson, ServerHost = Host, cloudflare: { Cloudflare, isFree, onlineMd5, untilOnline } = cloudflareParts, releases: { checkServer, download, getLists, getPage, imageOf } = releaseParts } = {}) {
+  if (command && !['stop', 'restart'].includes(command)) throw new Mistake(`There's no "${command}" command. You can use stop or restart.`);
   const made = setUp(root);
   if (made.includes('servers.yaml')) {
     say(`Made ${made.join(' and ')}. Fill in servers.yaml, then run this again.`);
     return true;
   }
   const file = parseServers(fs.readFileSync(path.join(root, 'servers.yaml'), 'utf8'));
-  const listed = settle(file);
   const secrets = readSecrets(fs.readFileSync(path.join(root, '.env'), 'utf8'));
   if (secrets.sshKeyFile && !fs.existsSync(secrets.sshKeyFile)) throw new Mistake(`.env: There's no key file at ${secrets.sshKeyFile}.`);
 
@@ -73,6 +107,14 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
   fs.mkdirSync(path.join(site, 'page'), { recursive: true });
   const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : { site: '', servers: [] };
   const save = () => fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
+  const link = (server) => new ServerHost(server, secrets.sshKeyFile);
+  const agrees = async () => {
+    const yes = /^y(es)?$/i.test((await ask('Go ahead? (y/n) ')).trim());
+    if (!yes) say('Nothing was changed.');
+    return yes;
+  };
+  if (command) return control(command, names, { servers: new Set([file.ssh_login, ...file.experiences.map((e) => e.ssh_login), ...state.servers].filter(Boolean)), link, say, agrees });
+  const listed = settle(file);
   // [rc4l] Without a site there is no web build: servers and players get their WADs from the mirrors, and Cloudflare is left alone.
   const address = file.site && `https://${file.site}`, online = address && `${address}/wads`;
 
@@ -130,17 +172,18 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
     const sums = new Map(files.map((f) => [f.name, f.sum]));
     const fill = (list) => list?.map((f) => (sums.has(f.name) ? { ...f, md5: sums.get(f.name) } : f));
     const sends = { 'addon.json': JSON.stringify({ ...addon, files: fill(addon.files), variants: addon.variants?.map((v) => ({ ...v, files: fill(v.files) })) }), ...configs };
+    const around = [file.broadcast_name_prefix, file.broadcast_name_suffix], name = listName(x.name, config, ...around);
     wanted.push({
-      ...e, sends, name: listName(x.name, config), iwad: x.iwad, game,
+      ...e, sends, name, registry: file.server_registry, iwad: x.iwad, game,
       page: address && { name: x.name, iwad: x.iwad, ownLevels: playsOwnLevels({ map: x.map, config, files: files.map((f) => f.data) }), files: files.map((f) => ({ name: f.name, url: `/wads/${f.name.toLowerCase()}`, size: f.data.length })) },
-      mark: fingerprint([x, sends, ...(game ? [md5(game.data)] : [])], file.rcon_password),
+      mark: fingerprint([x, sends, ...(game ? [md5(game.data)] : []), ...(around.some(Boolean) ? [name] : []), ...(file.server_registry ? [{ registry: file.server_registry }] : [])], file.rcon_password),
     });
   }
 
   // [rc4l] Every host in the file, and any this command has put servers on before, whose lines may be gone.
   const hosts = new Map(), links = new Map(), unreachable = new Set();
   for (const server of new Set([...listed.map((e) => e.server), ...state.servers])) {
-    links.set(server, new ServerHost(server, secrets.sshKeyFile));
+    links.set(server, link(server));
     const inUse = listed.some((e) => e.server === server);
     try {
       const host = Object.assign(await links.get(server).look(), { server });
@@ -165,7 +208,7 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
   say();
   if (changed.length || stops.length) {
     if (changed.some((p) => p.old) || stops.length) say('Updating disconnects anyone playing on those servers.');
-    if (!/^y(es)?$/i.test((await ask('Go ahead? (y/n) ')).trim())) { say('Nothing was changed.'); return true; }
+    if (!await agrees()) return true;
     say();
   }
 
@@ -251,10 +294,10 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
 }
 
 // [rc4l] Does the run when this file is the script that was started, and not when a test loads it.
-export async function start(script, run = main) {
+export async function start(script, run = main, [command, ...names] = process.argv.slice(2)) {
   const here = fileURLToPath(import.meta.url);
   if (!script || path.resolve(script) !== here) return;
-  try { if (!await run(path.dirname(here))) process.exitCode = 1; } catch (e) {
+  try { if (!await run(path.dirname(here), { command, names })) process.exitCode = 1; } catch (e) {
     console.error(`\n${e.message}`);
     process.exitCode = 1;
   }

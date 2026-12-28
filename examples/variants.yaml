@@ -1,0 +1,12 @@
+# Some experiences have several ways to play, which
+# are the variants in its addon.json.
+ssh_login: root@203.0.113.5
+release: v0.3.4
+
+experiences:
+  # Just the name hosts its default.
+  duel40:
+
+  # A slash picks one of the others.
+  duel40/duel32:
+  rocketjump/space:
