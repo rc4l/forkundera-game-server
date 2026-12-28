@@ -57,7 +57,7 @@ function outside() {
     },
     ServerHost: class {
       constructor(name) { this.name = name; world.hosts[name] ??= { machine: name, records: [] }; }
-      async look() { const h = world.hosts[this.name]; if (h.down) throw new Error('no answer'); return { machine: h.machine, ip: '203.0.113.5', ports: new Set(h.records.map((r) => r.port)), records: h.records.map((r) => ({ ...r, running: true })) }; }
+      async look() { const h = world.hosts[this.name]; if (h.down) throw new Error('no answer'); return { machine: h.machine, ip: h.ip ?? '203.0.113.5', ports: new Set(h.records.map((r) => r.port)), records: h.records.map((r) => ({ ...r, running: true })) }; }
       async change({ starts, stops }, { onStep, onNote }) {
         const h = world.hosts[this.name];
         for (const s of starts) {
@@ -203,4 +203,13 @@ test('a built-in one whose WAD no mirror has takes it from the person’s folder
   write('experiences/ctf/wads/CTF.wad', LEVEL);
   assert.ok(await publish());
   assert.equal(pages(world.deploys[0]).ctf.name, 'Classic CTF');
+});
+
+test('a host whose address changed keeps its servers, and its links follow it', async () => {
+  servers('server: a\nrelease: v1\nexperiences:\n  one:\n');
+  await publish();
+  world.hosts.a.ip = '198.51.100.9';
+  await publish();
+  assert.match(world.said, /one {3}no change/);
+  assert.equal(pages(world.deploys[0]).one.connect, '198.51.100.9:10666');
 });

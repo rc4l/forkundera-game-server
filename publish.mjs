@@ -164,10 +164,13 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
     say();
   }
 
-  // [rc4l] The site always shows what servers are running: a link's page is made from its server's own record, so one that stays on its old version keeps its old page.
+  // [rc4l] The site always shows what servers are running: a link's page is made from its server's own record, so one that stays on its old version keeps its old page, but always at the host's address of today.
+  const at = (p, port) => `${hosts.get(p.server).ip}:${port}`;
+  const asItWas = (p) => ({ record: { ...p.old, page: { ...p.old.page, connect: at(p, p.old.port) } }, loaded: p.old.loaded });
   const now = new Map(plan.map((p) => {
-    const record = { id: p.id, release: p.release, port: p.port, mark: p.mark, files: '', page: { ...p.page, connect: `${hosts.get(p.server).ip}:${p.port}` } };
-    return [p.id, p.change ? { record, loaded: p.old?.release === p.release ? p.old.loaded : '' } : { record: p.old, loaded: p.old.loaded }];
+    if (!p.change) return [p.id, asItWas(p)];
+    const record = { id: p.id, release: p.release, port: p.port, mark: p.mark, files: '', page: { ...p.page, connect: at(p, p.port) } };
+    return [p.id, { record, loaded: p.old?.release === p.release ? p.old.loaded : '' }];
   }));
   let shown = '';
   const show = async () => {
@@ -225,8 +228,8 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
     }
     // [rc4l] One that failed, or that a failure kept from being reached, goes on running what it had.
     for (const id of waiting) {
-      const { old } = plan.find((p) => p.id === id);
-      if (old) now.set(id, { record: old, loaded: old.loaded }); else now.delete(id);
+      const p = plan.find((x) => x.id === id);
+      if (p.old) now.set(id, asItWas(p)); else now.delete(id);
     }
   }
   await show();
