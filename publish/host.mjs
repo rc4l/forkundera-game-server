@@ -53,13 +53,13 @@ export function freePort(taken) {
 }
 
 // [rc4l] The commands on-host.sh runs, in order: each server to start, then the ones to stop.
-export function steps({ starts, stops, adminPassword }) {
-  const lines = ['cd "$(dirname "$0")" || exit 1', `export FUA_RCON=${quote(adminPassword)}`, '. ./on-host.sh'];
+export function steps({ starts, stops, rconPassword }) {
+  const lines = ['cd "$(dirname "$0")" || exit 1', `export FUA_RCON=${quote(rconPassword)}`, '. ./on-host.sh'];
   for (const s of starts) {
-    const args = [s.entry, '--port', s.port, '--image', s.image, '--files', s.files];
+    const args = [s.entry, '--port', s.port, '--image', s.image];
+    if (s.files) args.push('--files', s.files);
     if (s.variant) args.push('--variant', s.variant);
     if (s.name) args.push('--name', s.name);
-    if (s.players) args.push('--players', s.players);
     if (s.sends) args.push('--experience', `experiences/${s.instance}`);
     lines.push(`start_server ${[s.id, s.instance, JSON.stringify(s.record), ...args].map(quote).join(' ')}`);
   }
@@ -131,7 +131,7 @@ export class Host {
 }
 
 // [rc4l] Changes whenever anything a server starts with does; the password goes in slowly hashed, since the record it's kept in can be read by anyone on the host.
-export function fingerprint(parts, adminPassword) {
-  const slow = adminPassword ? crypto.scryptSync(adminPassword, 'forkundera-links', 32).toString('hex') : '';
+export function fingerprint(parts, rconPassword) {
+  const slow = rconPassword ? crypto.scryptSync(rconPassword, 'forkundera-links', 32).toString('hex') : '';
   return crypto.createHash('sha256').update(JSON.stringify([parts, slow])).digest('hex');
 }

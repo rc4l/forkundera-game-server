@@ -13,7 +13,7 @@ import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import * as cloudflareParts from './publish/cloudflare.mjs';
 import { Mistake, parseServers, readSecrets, setUp, settle } from './publish/config.mjs';
-import { MAX_WAD, choose, isPaidGame, md5, playsOwnLevels, readOwn, unknown } from './publish/experience.mjs';
+import { MAX_WAD, choose, isPaidGame, listName, md5, playsOwnLevels, readOwn, unknown } from './publish/experience.mjs';
 import { Host, fingerprint, freePort } from './publish/host.mjs';
 import { playPage } from './publish/page.mjs';
 import * as releaseParts from './publish/release.mjs';
@@ -28,7 +28,7 @@ export function pageData(record, loaded) {
   return { name, connect, iwad: game, freedoom: !ownLevels || game !== iwad || /^free/.test(iwad), files };
 }
 
-// [rc4l] What to do with each experience, and which servers to stop: ones this command made that the file no longer has. `files` is where the WADs will be, or '' before Cloudflare has given the site its address.
+// [rc4l] What to do with each experience, and which servers to stop: ones this command made that the file no longer has. `files` is where the WADs will be, or '' without a site.
 export function compare(wanted, hosts, files) {
   for (const w of wanted.filter((x) => x.port)) {
     const host = hosts.get(w.server), old = host.records.find((r) => r.id === w.id);
@@ -39,11 +39,10 @@ export function compare(wanted, hosts, files) {
     const host = hosts.get(w.server), old = host.records.find((r) => r.id === w.id);
     const port = w.port || old?.port || freePort(host.ports);
     host.ports.add(port).add(port + 10000);
-    const moved = old && (files ? old.files !== files : !old.files.includes('.workers.dev/'));
     let change = '';
     if (!old) change = 'new';
     else if (old.release !== w.release) change = `${old.release} → ${w.release}`;
-    else if (old.mark !== w.mark || old.port !== port || moved) change = 'settings changed';
+    else if (old.mark !== w.mark || old.port !== port || old.files !== files) change = 'settings changed';
     else if (!old.running) change = 'stopped, will start again';
     return { ...w, port, instance: `${w.id.replace('/', '-')}-${port}`, old, change };
   });
@@ -58,7 +57,7 @@ async function askPerson(question) {
 }
 
 // [rc4l] The whole run, from the folder the files are in; the rest is what it talks to, which its test stands in for. Returns whether every server started.
-export async function main(root, { say = (text = '') => console.log(text), ask = askPerson, ServerHost = Host, cloudflare: { Cloudflare, isFree, onlineMd5, untilOnline } = cloudflareParts, releases: { download, getBuiltIn, getLists, getPage, imageOf } = releaseParts } = {}) {
+export async function main(root, { say = (text = '') => console.log(text), ask = askPerson, ServerHost = Host, cloudflare: { Cloudflare, isFree, onlineMd5, untilOnline } = cloudflareParts, releases: { checkServer, download, getBuiltIn, getLists, getPage, imageOf } = releaseParts } = {}) {
   const made = setUp(root);
   if (made.includes('servers.yaml')) {
     say(`Made ${made.join(' and ')}. Fill in servers.yaml, then run this again.`);
@@ -72,38 +71,43 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
   const work = path.join(root, '.publish'), site = path.join(work, 'site'), stateFile = path.join(work, 'state.json');
   fs.mkdirSync(path.join(work, 'wads'), { recursive: true });
   fs.mkdirSync(path.join(site, 'page'), { recursive: true });
-  const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : { address: '', site: '', servers: [] };
+  const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : { site: '', servers: [] };
   const save = () => fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
-  const known = state.site === file.site ? state.address : file.site && `https://${file.site}`;
+  // [rc4l] Without a site there is no web build: servers and players get their WADs from the mirrors, and Cloudflare is left alone.
+  const address = file.site && `https://${file.site}`, online = address && `${address}/wads`;
 
   // [rc4l] Everything that can be wrong is found before anything is changed.
   say('Checking everything first');
   const page = (release) => getPage(release, path.join(site, 'page', release));
-  const lists = oncePer(getLists);
+  const server = oncePer(checkServer), lists = oncePer(getLists);
   const wads = new Map();
   const wad = async (f, folder, release, id) => {
     const mine = folder && path.join(folder.wads, f.name);
     let data, sum = (f.md5 ?? '').toLowerCase();
     if (mine && fs.existsSync(mine)) {
-      if (fs.statSync(mine).size > MAX_WAD) throw new Mistake(`${id}: ${f.name} is over 315 MB, which is more than Cloudflare's tool can send.`);
+      if (address && fs.statSync(mine).size > MAX_WAD) throw new Mistake(`${id}: ${f.name} is over 315 MB, which is more than Cloudflare's tool can send.`);
       data = fs.readFileSync(mine);
       sum = md5(data);
     }
     if (!sum) throw new Mistake(`${id}: Put ${f.name} in experiences/${id.split('/')[0]}/wads.`);
+    if (!address) {
+      if (data && !await download({ name: f.name, sum }, (await lists(release)).mirrors, Infinity)) throw new Mistake(`${id}: No mirror has ${f.name}, so players could only get it from a site. Fill in "site" in servers.yaml to host this one.`);
+      return { name: f.name, sum };
+    }
     const kept = path.join(work, 'wads', sum);
     if (!data && fs.existsSync(kept)) data = fs.readFileSync(kept);
     if (!data) {
       say(`  Getting ${f.name}`);
-      data = await download({ name: f.name, sum }, [...(known ? [`${known}/wads`] : []), ...(await lists(release)).mirrors], MAX_WAD);
+      data = await download({ name: f.name, sum }, [online, ...(await lists(release)).mirrors], MAX_WAD);
       if (!data) throw new Mistake(`${id}: No mirror has ${f.name}. If you have it, put it in experiences/${id.split('/')[0]}/wads.`);
     }
     if (isPaidGame(f.name, data, await lists(release))) throw new Mistake(`${id}: ${f.name} is a game people have to buy, so it can't go online.`);
     const low = f.name.toLowerCase(), twin = wads.get(low);
     if (twin && twin.sum !== sum) throw new Mistake(`${id} and ${twin.id} each have a different ${f.name}. Rename one of them.`);
     if (!twin) {
-      const online = known ? await onlineMd5(known, low) : null;
-      if (online && online !== sum) throw new Mistake(changedWad(id, f.name));
-      wads.set(low, { id, sum, name: f.name, online: online === sum, file: `wads/${sum}` });
+      const there = await onlineMd5(address, low);
+      if (there && there !== sum) throw new Mistake(changedWad(id, f.name));
+      wads.set(low, { id, sum, name: f.name, online: there === sum, file: `wads/${sum}` });
     }
     if (!fs.existsSync(kept)) { fs.writeFileSync(`${kept}.part`, data); fs.renameSync(`${kept}.part`, kept); }
     return { name: f.name, sum, data };
@@ -111,12 +115,12 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
 
   const wanted = [];
   for (const e of listed) {
-    await page(e.release);
+    await (address ? page : server)(e.release);
     const folder = readOwn(root, e.entry), own = folder?.addon && folder;
     const x = own ? choose(e.id, own.addon) : await getBuiltIn(e.release, e.id, choose);
     if (!x) throw unknown(e.entry, e.release, folder);
     if (!x.iwad) throw new Mistake(`${e.id}: addon.json needs an "iwad", like "doom2.wad".`);
-    if ((await lists(e.release)).free.some(([n]) => n === x.iwad) && !['', '.gz'].some((end) => fs.existsSync(path.join(site, 'page', e.release, 'data', x.iwad + end)))) throw new Mistake(`${e.id} plays on ${x.iwad}, which links can't load yet.`);
+    if (address && (await lists(e.release)).free.some(([n]) => n === x.iwad) && !['', '.gz'].some((end) => fs.existsSync(path.join(site, 'page', e.release, 'data', x.iwad + end)))) throw new Mistake(`${e.id} plays on ${x.iwad}, which links can't load yet.`);
     const files = [];
     for (const f of x.files) files.push(await wad(f, folder, e.release, e.id));
     if (own) for (const f of fs.existsSync(own.wads) ? fs.readdirSync(own.wads) : []) if (!JSON.stringify(own.addon).toLowerCase().includes(`"${f.toLowerCase()}"`)) say(`  ${e.id}: ${f} isn't in addon.json, so it won't load.`);
@@ -126,9 +130,9 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
     const fill = (list) => list?.map((f) => (sums.has(f.name) ? { ...f, md5: sums.get(f.name) } : f));
     const sends = own && { 'addon.json': JSON.stringify({ ...own.addon, files: fill(own.addon.files), variants: own.addon.variants?.map((v) => ({ ...v, files: fill(v.files) })) }), ...own.configs };
     wanted.push({
-      ...e, sends,
-      page: { name: e.name || x.name, iwad: x.iwad, ownLevels: playsOwnLevels({ map: x.map, config, files: files.map((f) => f.data) }), files: files.map((f) => ({ name: f.name, url: `/wads/${f.name.toLowerCase()}`, size: f.data.length })) },
-      mark: fingerprint([e.name, e.players, x, sends], secrets.adminPassword),
+      ...e, sends, name: listName(x.name, config),
+      page: address && { name: x.name, iwad: x.iwad, ownLevels: playsOwnLevels({ map: x.map, config, files: files.map((f) => f.data) }), files: files.map((f) => ({ name: f.name, url: `/wads/${f.name.toLowerCase()}`, size: f.data.length })) },
+      mark: fingerprint([x, sends], file.rcon_password),
     });
   }
 
@@ -150,7 +154,7 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
     }
   }
 
-  const { plan, stops } = compare(wanted, hosts, known && `${known}/wads`);
+  const { plan, stops } = compare(wanted, hosts, online);
   const width = Math.max(...[...plan, ...stops].map((p) => p.id.length)) + 3;
   const row = (id, text) => say(`  ${id.padEnd(width)}${text}`);
   const changed = plan.filter((p) => p.change);
@@ -172,7 +176,7 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
     const record = { id: p.id, release: p.release, port: p.port, mark: p.mark, files: '', page: { ...p.page, connect: at(p, p.port) } };
     return [p.id, { record, loaded: p.old?.release === p.release ? p.old.loaded : '' }];
   }));
-  let shown = '';
+  let shown = '', first = false;
   const show = async () => {
     fs.rmSync(path.join(site, 'play'), { recursive: true, force: true });
     const pages = {};
@@ -185,24 +189,27 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
     }
     for (const release of fs.readdirSync(path.join(site, 'page'))) if (![...now.values()].some((n) => n.record.release === release) && !plan.some((p) => p.old?.release === release)) fs.rmSync(path.join(site, 'page', release), { recursive: true, force: true });
     if (JSON.stringify(pages) === shown) return;
-    state.address = await cloudflare.deploy({ site: file.site, ownDomain: state.ownDomain, first: !state.address });
+    await cloudflare.deploy({ site: file.site, ownDomain: state.ownDomain, first });
     shown = JSON.stringify(pages);
+    first = false;
   };
 
   const cloudflare = new Cloudflare({ dir: work, token: secrets.cloudflareToken, say });
-  await cloudflare.begin();
-  if (state.site !== file.site) Object.assign(state, { site: file.site, address: '', ownDomain: !!file.site && await isFree(file.site) });
-  say('Updating the site');
-  await show();
-  save();
-  await untilOnline(state.address);
-  for (const w of wads.values()) {
-    if (w.online) continue;
-    const online = await onlineMd5(state.address, w.name);
-    if (online === w.sum) continue;
-    if (online) throw new Mistake(changedWad(w.id, w.name));
-    say(`Uploading ${w.name}`);
-    await cloudflare.upload(w.name, w.file);
+  if (address) {
+    await cloudflare.begin();
+    if (state.site !== file.site) { Object.assign(state, { site: file.site, ownDomain: await isFree(file.site) }); first = true; }
+    say('Updating the site');
+    await show();
+    save();
+    await untilOnline(address);
+    for (const w of wads.values()) {
+      if (w.online) continue;
+      const there = await onlineMd5(address, w.name);
+      if (there === w.sum) continue;
+      if (there) throw new Mistake(changedWad(w.id, w.name));
+      say(`Uploading ${w.name}`);
+      await cloudflare.upload(w.name, w.file);
+    }
   }
 
   let failed = '';
@@ -213,9 +220,8 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
     if (!failed && (starts.length || ends.length)) {
       if (!state.servers.includes(host.server)) { state.servers.push(host.server); save(); }
       say();
-      const files = `${state.address}/wads`;
-      for (const s of starts) now.get(s.id).record.files = files;
-      await links.get(host.server).change({ starts: starts.map((s) => ({ ...s, image: imageOf(s.release), files, record: now.get(s.id).record })), stops: ends, adminPassword: secrets.adminPassword }, {
+      for (const s of starts) now.get(s.id).record.files = online;
+      await links.get(host.server).change({ starts: starts.map((s) => ({ ...s, image: imageOf(s.release), files: online, record: now.get(s.id).record })), stops: ends, rconPassword: file.rcon_password }, {
         onNote: (line) => notes.push(line),
         onStep: (what, id, loaded) => {
           if (what === 'running') { waiting.delete(id); now.get(id).loaded = loaded; }
@@ -226,18 +232,18 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
       if (failed) say(`\n${notes.join('\n')}`);
       else if (waiting.size) throw new Error(`Couldn't change ${host.server}.\n${notes.join('\n')}`);
     }
-    // [rc4l] One that failed, or that a failure kept from being reached, goes on running what it had.
+    // [rc4l] One that failed, or that a failure kept from being reached, goes on running what it had, which has no page if it was started without a site.
     for (const id of waiting) {
       const p = plan.find((x) => x.id === id);
-      if (p.old) now.set(id, asItWas(p)); else now.delete(id);
+      if (p.old && (p.old.files || !address)) now.set(id, asItWas(p)); else now.delete(id);
     }
   }
-  await show();
+  if (address) await show();
   state.servers = [...new Set([...listed.map((e) => e.server), ...state.servers.filter((s) => failed || unreachable.has(s))])];
   save();
 
   say();
-  for (const id of now.keys()) say(`${state.address}/play/${id}`);
+  for (const [id, { record }] of now) { if (address) say(`${address}/play/${id}`); else row(id, `connect ${record.page.connect}`); }
   if (failed) say(`\n${failed} didn't start. Its log is above, and nothing after it was changed.`);
   return !failed;
 }

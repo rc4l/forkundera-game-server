@@ -22,8 +22,8 @@ let root, world;
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-publish-'));
   for (const f of ['servers.example.yaml', '.env.example']) fs.copyFileSync(path.join(REPO, f), path.join(root, f));
-  // [rc4l] The outside: WADs online by name, each deploy's pages, and each host's servers.
-  world = { online: {}, deploys: [], hosts: {}, breaks: '', loads: 'freedoom2.wad', said: '', answer: 'y', asked: 0 };
+  // [rc4l] The outside: WADs online by name, the sites that are up, each deploy's pages, each host's servers, and what each was started with.
+  world = { online: {}, up: new Set(), deploys: [], hosts: {}, started: [], breaks: '', loads: 'freedoom2.wad', said: '', answer: 'y', asked: 0 };
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -36,6 +36,7 @@ function outside() {
     say: (text = '') => { world.said += `${text}\n`; },
     ask: async () => { world.asked++; return world.answer; },
     releases: {
+      checkServer: async (release) => { if (release === 'v0') throw new Mistake('v0 has no server'); },
       imageOf: (r) => `img:${r}`,
       getPage: async (release, dir) => { if (release === 'v0') throw new Mistake('v0 is too old'); fs.mkdirSync(path.join(dir, 'data'), { recursive: true }); fs.writeFileSync(path.join(dir, 'index.html'), INDEX); fs.writeFileSync(path.join(dir, 'data/freedoom2.wad.gz'), ''); },
       getLists: async () => ({ free: readList('freedoom2.wad | - | a\nmegagame.wad | - | b'), paid: readList('doom2.wad | - | c'), mirrors: ['https://mirror'] }),
@@ -49,20 +50,21 @@ function outside() {
           const dir = path.join(root, '.publish/site/play'), out = {};
           for (const f of fs.readdirSync(dir, { recursive: true })) if (f.endsWith('.html')) out[f.replaceAll('\\', '/').slice(0, -5)] = fs.readFileSync(path.join(dir, f), 'utf8');
           world.deploys.push(out);
-          return site ? `https://${site}` : 'https://links.me.workers.dev';
+          world.up.add(`https://${site}`);
         }
         async upload(name, file) { world.online[name.toLowerCase()] = md5(fs.readFileSync(path.join(root, '.publish', file))); }
       },
       isFree: async () => false,
-      onlineMd5: async (address, name) => world.online[name.toLowerCase()] ?? '',
+      onlineMd5: async (address, name) => (world.up.has(address) && world.online[name.toLowerCase()]) || '',
       untilOnline: async () => {},
     },
     ServerHost: class {
       constructor(name) { this.name = name; world.hosts[name] ??= { machine: name, records: [] }; }
       async look() { const h = world.hosts[this.name]; if (h.down) throw new Error('no answer'); return { machine: h.machine, ip: h.ip ?? '203.0.113.5', ports: new Set(h.records.map((r) => r.port)), records: h.records.map((r) => ({ ...r, running: true })) }; }
-      async change({ starts, stops }, { onStep, onNote }) {
+      async change({ starts, stops, rconPassword }, { onStep, onNote }) {
         const h = world.hosts[this.name];
         for (const s of starts) {
+          world.started.push([s.id, s.name, s.files, rconPassword]);
           if (world.silent) { onNote('it went quiet'); return; }
           onStep('starting', s.id, '');
           if (world.breaks === s.id) { onNote('it broke'); onStep(s.old ? 'kept' : 'failed', s.id, ''); return; }
@@ -74,7 +76,7 @@ function outside() {
     },
   };
 }
-const publish = async (more) => { world.said = ''; world.deploys = []; world.asked = 0; return main(root, { ...outside(), ...more }); };
+const publish = async (more) => { world.said = ''; world.deploys = []; world.started = []; world.asked = 0; return main(root, { ...outside(), ...more }); };
 
 test('the first run makes the files and stops', async () => {
   assert.ok(await publish());
@@ -83,15 +85,15 @@ test('the first run makes the files and stops', async () => {
 });
 
 test('experiences go online, a second run changes nothing, and a new release moves them all', async () => {
-  servers('server: fua\nrelease: v1\nexperiences:\n  ctf:\n  mine:\n    name: My Own\n');
-  write('experiences/mine/addon.json', JSON.stringify({ name: 'x', iwad: 'doom2.wad', files: [{ name: 'Mine.wad' }] }));
+  servers('ssh_login: fua\nsite: games.example.com\nrelease: v1\nexperiences:\n  ctf:\n  mine:\n');
+  write('experiences/mine/addon.json', JSON.stringify({ name: 'My Own', iwad: 'doom2.wad', files: [{ name: 'Mine.wad' }] }));
   write('experiences/mine/server.cfg', 'sv_rconpassword secret\n');
   write('experiences/mine/wads/Mine.wad', wad(['MAP01', 'THINGS', 'LINEDEFS']));
   write('experiences/mine/wads/other.wad', LEVEL);
   assert.ok(await publish());
   assert.match(world.said, /mine: other\.wad isn't in addon\.json, so it won't load/);
   assert.match(world.said, /ctf {4}new\n {2}mine {3}new\n/);
-  assert.match(world.said, /https:\/\/links\.me\.workers\.dev\/play\/ctf\nhttps:\/\/links\.me\.workers\.dev\/play\/mine\n$/);
+  assert.match(world.said, /https:\/\/games\.example\.com\/play\/ctf\nhttps:\/\/games\.example\.com\/play\/mine\n$/);
   assert.deepEqual(Object.keys(world.online), ['ctf.wad', 'mine.wad']);
   assert.equal(world.deploys.length, 1);
   assert.deepEqual(pages(world.deploys[0]).mine, { release: 'v1', name: 'My Own', connect: '203.0.113.5:10667', iwad: 'doom2.wad', freedoom: true, files: [{ name: 'Mine.wad', url: '/wads/mine.wad', size: 60 }] });
@@ -101,14 +103,14 @@ test('experiences go online, a second run changes nothing, and a new release mov
   assert.match(world.said, /ctf {4}no change\n {2}mine {3}no change/);
   assert.equal(world.asked, 0);
 
-  servers('server: fua\nrelease: v2\nexperiences:\n  ctf:\n  mine:\n    name: My Own\n');
+  servers('ssh_login: fua\nsite: games.example.com\nrelease: v2\nexperiences:\n  ctf:\n  mine:\n');
   assert.ok(await publish());
   assert.match(world.said, /ctf {4}v1 → v2\n {2}mine {3}v1 → v2\n\nUpdating disconnects anyone playing/);
   assert.deepEqual(Object.values(pages(world.deploys.at(-1))).map((p) => p.release), ['v2', 'v2']);
 });
 
 test('saying no changes nothing', async () => {
-  servers('server: fua\nrelease: v1\nexperiences:\n  ctf:\n');
+  servers('ssh_login: fua\nsite: games.example.com\nrelease: v1\nexperiences:\n  ctf:\n');
   world.answer = 'n';
   assert.ok(await publish());
   assert.match(world.said, /Nothing was changed/);
@@ -116,7 +118,7 @@ test('saying no changes nothing', async () => {
 });
 
 test('one that does not start keeps its old page, and so does every one after it, on any host', async () => {
-  const at = (release) => servers(`server: a\nrelease: ${release}\nexperiences:\n  one:\n  two:\n  three:\n    server: b\n`);
+  const at = (release) => servers(`ssh_login: a\nsite: games.example.com\nrelease: ${release}\nexperiences:\n  one:\n  two:\n  three:\n    ssh_login: b\n`);
   at('v1');
   await publish();
   at('v2');
@@ -131,7 +133,7 @@ test('one that does not start keeps its old page, and so does every one after it
 });
 
 test('a new one that does not start gets no link', async () => {
-  servers('server: a\nrelease: v1\nexperiences:\n  one:\n  two:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  one:\n  two:\n');
   world.breaks = 'two';
   assert.equal(await publish(), false);
   assert.deepEqual(Object.keys(pages(world.deploys.at(-1))), ['one']);
@@ -139,7 +141,7 @@ test('a new one that does not start gets no link', async () => {
 });
 
 test('one on the game’s own levels uses the game its server really started on', async () => {
-  servers('server: a\nrelease: v1\nexperiences:\n  stock:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  stock:\n');
   await publish();
   assert.deepEqual([world.deploys.length, pages(world.deploys[1]).stock.iwad, pages(world.deploys[1]).stock.freedoom], [2, 'freedoom2.wad', true]);
   const record = { page: { name: 'a', files: [], iwad: 'doom2.wad', ownLevels: true, connect: 'x' } };
@@ -147,9 +149,9 @@ test('one on the game’s own levels uses the game its server really started on'
 });
 
 test('one taken out of the file is stopped, on a host that is gone from the file too', async () => {
-  servers('server: a\nrelease: v1\nexperiences:\n  one:\n  two:\n    server: b\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  one:\n  two:\n    ssh_login: b\n');
   await publish();
-  servers('server: a\nrelease: v1\nexperiences:\n  one:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  one:\n');
   world.hosts.b.down = true;
   await publish();
   assert.match(world.said, /Couldn't look for old servers on b: no answer/);
@@ -162,10 +164,10 @@ test('one taken out of the file is stopped, on a host that is gone from the file
 });
 
 test('one host under two names is one host', async () => {
-  servers('server: a\nrelease: v1\nexperiences:\n  one:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  one:\n');
   await publish();
   world.hosts['me@203.0.113.5'] = world.hosts.a;
-  servers('server: me@203.0.113.5\nrelease: v1\nexperiences:\n  one:\n');
+  servers('ssh_login: me@203.0.113.5\nsite: games.example.com\nrelease: v1\nexperiences:\n  one:\n');
   await publish();
   assert.match(world.said, /one {3}no change/);
   assert.equal(world.hosts.a.records.length, 1);
@@ -173,13 +175,13 @@ test('one host under two names is one host', async () => {
 
 test('what can’t go online is refused before anything is touched', async () => {
   const refuses = async (want) => { await assert.rejects(publish(), want); assert.ok(!world.begun); };
-  servers('server: a\nrelease: v0\nexperiences:\n  ctf:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v0\nexperiences:\n  ctf:\n');
   await refuses(/v0 is too old/);
-  servers('server: a\nrelease: v1\nexperiences:\n  mega:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  mega:\n');
   await refuses(/mega plays on megagame\.wad, which links can't load yet/);
-  servers('server: a\nrelease: v1\nexperiences:\n  nope:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  nope:\n');
   await refuses(/v1 has no built-in experience called nope, and there's no experiences\/nope folder/);
-  servers('server: a\nrelease: v1\nexperiences:\n  mine:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  mine:\n');
   fs.mkdirSync(path.join(root, 'experiences/mine'), { recursive: true });
   await refuses(/needs an addon\.json that says what to load, like this/);
   write('experiences/mine/addon.json', '{"iwad":"doom2.wad","files":[{"name":"mine.wad"}]}');
@@ -198,7 +200,7 @@ test('what can’t go online is refused before anything is touched', async () =>
 });
 
 test('two different WADs can’t have one name', async () => {
-  servers('server: a\nrelease: v1\nexperiences:\n  mine:\n  yours:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  mine:\n  yours:\n');
   for (const [id, data] of [['mine', LEVEL], ['yours', wad(['MAP02', 'THINGS'])]]) {
     write(`experiences/${id}/addon.json`, '{"iwad":"doom2.wad","files":[{"name":"map.wad"}]}');
     write(`experiences/${id}/server.cfg`, '');
@@ -208,7 +210,7 @@ test('two different WADs can’t have one name', async () => {
 });
 
 test('one of the person’s own can have several ways to play, and no WADs', async () => {
-  servers('server: a\nrelease: v1\nexperiences:\n  mine:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  mine:\n');
   write('.env', `SSH_KEY_FILE=${path.join(root, '.env').replaceAll('\\', '/')}`);
   write('experiences/mine/addon.json', '{"iwad":"doom2.wad","variants":[{"id":"plain"},{"id":"big","files":[{"name":"big.wad"}]}]}');
   write('experiences/mine/server.cfg', '');
@@ -217,7 +219,7 @@ test('one of the person’s own can have several ways to play, and no WADs', asy
 });
 
 test('a host in the file has to answer and have an address', async () => {
-  servers('server: a\nrelease: v1\nexperiences:\n  one:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  one:\n');
   world.hosts.a = { machine: 'a', records: [], down: true };
   await assert.rejects(publish(), /no answer/);
   world.hosts.a = { machine: 'a', records: [], ip: '' };
@@ -225,13 +227,13 @@ test('a host in the file has to answer and have an address', async () => {
 });
 
 test('a host that stops talking is an error, with what it said last', async () => {
-  servers('server: a\nrelease: v1\nexperiences:\n  one:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  one:\n');
   world.silent = true;
   await assert.rejects(publish(), /Couldn't change a\.\nit went quiet/);
 });
 
 test('a WAD already online is not sent again, and a different one there is not written over', async () => {
-  servers('server: a\nrelease: v1\nexperiences:\n  ctf:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  ctf:\n');
   world.online['ctf.wad'] = 'something else';
   await assert.rejects(publish(), /CTF\.wad has changed/);
   world.online['ctf.wad'] = md5(LEVEL);
@@ -240,16 +242,21 @@ test('a WAD already online is not sent again, and a different one there is not w
   assert.doesNotMatch(world.said, /Uploading/);
   fs.rmSync(path.join(root, '.publish/wads'), { recursive: true });
   assert.ok(await publish());
-  assert.deepEqual(world.mirrors, ['https://links.me.workers.dev/wads', 'https://mirror'], 'our own copy is asked for first');
+  assert.deepEqual(world.mirrors, ['https://games.example.com/wads', 'https://mirror'], 'our own copy is asked for first');
+  servers('ssh_login: a\nsite: new.example.com\nrelease: v1\nexperiences:\n  ctf:\n');
+  assert.ok(await publish());
+  assert.match(world.said, /https:\/\/new\.example\.com\/play\/ctf\n$/);
+  assert.doesNotMatch(world.said, /Uploading/);
 });
 
 test('new settings keep the release, and a release nothing uses is cleared away', async () => {
-  servers('server: a\nrelease: v1\nexperiences:\n  one:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  one:\n');
   await publish();
-  servers('server: a\nrelease: v1\nexperiences:\n  one:\n    players: 16\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nrcon_password: hunter2\nexperiences:\n  one:\n');
   await publish();
   assert.match(world.said, /one {3}settings changed/);
-  servers('server: a\nrelease: v2\nexperiences:\n  one:\n');
+  assert.deepEqual(world.started, [['one', 'Classic CTF', 'https://games.example.com/wads', 'hunter2']]);
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v2\nexperiences:\n  one:\n');
   await publish();
   await publish();
   assert.deepEqual(fs.readdirSync(path.join(root, '.publish/site/page')), ['v2']);
@@ -260,7 +267,7 @@ test('without a stand-in it talks to the person at the terminal', async (t) => {
   t.mock.method(console, 'log', (text) => printed.push(text));
   assert.ok(await main(root));
   assert.match(printed[0], /^Made servers\.yaml and \.env/);
-  servers('server: a\nrelease: v1\nexperiences:\n  one:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  one:\n');
   t.mock.getter(process, 'stdin', () => Readable.from(['n\n']));
   const shown = onScreen(t);
   await publish({ ask: undefined });
@@ -276,8 +283,8 @@ test('it runs when it is the script that was started, and says so when it fails'
   assert.deepEqual([await starts(undefined, () => true), await starts('other.mjs', () => true), ran], [undefined, undefined, []]);
   assert.equal(await starts(script, () => true), undefined);
   assert.equal(await starts(script, () => false), 1);
-  assert.equal(await starts(script, () => { throw new Mistake('Fill in "server"'); }), 1);
-  assert.deepEqual([ran.length, path.relative(ran[0], REPO), printed], [3, '', ['\nFill in "server"']]);
+  assert.equal(await starts(script, () => { throw new Mistake('Fill in "ssh_login"'); }), 1);
+  assert.deepEqual([ran.length, path.relative(ran[0], REPO), printed], [3, '', ['\nFill in "ssh_login"']]);
 
   for (const f of ['publish.mjs', 'publish']) fs.cpSync(path.join(REPO, f), path.join(root, f), { recursive: true });
   const { status, stdout } = spawnSync(process.execPath, ['publish.mjs'], { cwd: root, encoding: 'utf8' });
@@ -285,7 +292,7 @@ test('it runs when it is the script that was started, and says so when it fails'
 });
 
 test('a changed WAD needs a new name once the old one is online', async () => {
-  servers('server: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  mine:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  mine:\n');
   write('experiences/mine/addon.json', '{"iwad":"doom2.wad","files":[{"name":"mine.wad"}]}');
   write('experiences/mine/server.cfg', '');
   write('experiences/mine/wads/mine.wad', LEVEL);
@@ -295,7 +302,7 @@ test('a changed WAD needs a new name once the old one is online', async () => {
 });
 
 test('a built-in one whose WAD no mirror has takes it from the person’s folder', async () => {
-  servers('server: a\nrelease: v1\nexperiences:\n  ctf:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  ctf:\n');
   world.lost = true;
   await assert.rejects(publish(), /ctf: No mirror has CTF\.wad\. If you have it, put it in experiences\/ctf\/wads\./);
   write('experiences/ctf/wads/CTF.wad', LEVEL);
@@ -304,10 +311,58 @@ test('a built-in one whose WAD no mirror has takes it from the person’s folder
 });
 
 test('a host whose address changed keeps its servers, and its links follow it', async () => {
-  servers('server: a\nrelease: v1\nexperiences:\n  one:\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  one:\n');
   await publish();
   world.hosts.a.ip = '198.51.100.9';
   await publish();
   assert.match(world.said, /one {3}no change/);
   assert.equal(pages(world.deploys[0]).one.connect, '198.51.100.9:10666');
+});
+
+test('without a site only the servers go online, and players connect to them', async () => {
+  const list = (release, rest) => servers(`ssh_login: a\nsite:\nrelease: ${release}\nexperiences:\n${rest}`);
+  list('v0', '  ctf:\n');
+  await assert.rejects(publish(), /v0 has no server/);
+  list('v1', '  ctf:\n  mega:\n');
+  assert.ok(await publish());
+  assert.match(world.said, /ctf {4}connect 203\.0\.113\.5:10666\n {2}mega {3}connect 203\.0\.113\.5:10667\n$/);
+  assert.deepEqual(world.started, [['ctf', 'Classic CTF', '', ''], ['mega', 'Classic CTF', '', '']]);
+  assert.deepEqual([world.begun, world.deploys, world.online], [undefined, [], {}]);
+  assert.ok(await publish());
+  assert.match(world.said, /ctf {4}no change\n {2}mega {3}no change/);
+  list('v2', '  ctf:\n  mega:\n');
+  world.breaks = 'mega';
+  assert.equal(await publish(), false);
+  assert.match(world.said, /mega {3}connect 203\.0\.113\.5:10667\n/, 'it goes on running what it had');
+});
+
+test('without a site one’s own WADs have to be on a mirror', async () => {
+  servers('ssh_login: a\nrelease: v1\nexperiences:\n  mine:\n');
+  write('experiences/mine/addon.json', '{"iwad":"doom2.wad","files":[{"name":"mine.wad"}]}');
+  write('experiences/mine/server.cfg', 'sv_hostname "Fridays"\n');
+  write('experiences/mine/wads/mine.wad', LEVEL);
+  world.lost = true;
+  await assert.rejects(publish(), /mine: No mirror has mine\.wad, so players could only get it from a site\. Fill in "site" in servers\.yaml to host this one\./);
+  world.lost = false;
+  assert.ok(await publish());
+  assert.deepEqual([world.started, world.mirrors], [[['mine', '', '', '']], ['https://mirror']], 'server.cfg has the name');
+});
+
+test('a site can come later, and one that did not start with it has no link yet', async () => {
+  const at = (site) => servers(`ssh_login: a\nsite: ${site}\nrelease: v1\nexperiences:\n  one:\n  two:\n`);
+  at('');
+  await publish();
+  at('games.example.com');
+  world.breaks = 'two';
+  assert.equal(await publish(), false);
+  assert.match(world.said, /one {3}settings changed\n {2}two {3}settings changed/);
+  assert.deepEqual(Object.keys(pages(world.deploys.at(-1))), ['one']);
+  assert.doesNotMatch(world.said, /play\/two/);
+  world.breaks = '';
+  assert.ok(await publish());
+  assert.deepEqual(Object.keys(pages(world.deploys.at(-1))), ['one', 'two']);
+  at('');
+  assert.ok(await publish());
+  assert.match(world.said, /one {3}settings changed/);
+  assert.deepEqual(world.deploys, [], 'the site is left as it is');
 });

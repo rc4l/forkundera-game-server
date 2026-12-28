@@ -17,8 +17,7 @@ test('a link’s page starts its experience on its own release’s files, whatev
   assert.throws(() => playPage('<html></html>', 'v1', { name: 'x' }), /isn't one links can use/);
 });
 
-test('the site has its own address, a name to itself, or only our paths on a site in use', () => {
-  assert.deepEqual([workerConfig({ site: '' }).workers_dev, workerConfig({ site: '' }).routes], [true, undefined]);
+test('the site has a name to itself, or only our paths on one in use', () => {
   assert.deepEqual(workerConfig({ site: 'a.com', ownDomain: true }).routes, [{ pattern: 'a.com', custom_domain: true }]);
   assert.deepEqual(workerConfig({ site: 'a.com', ownDomain: false }).routes, ['a.com/play/*', 'a.com/page/*', 'a.com/wads/*']);
 });

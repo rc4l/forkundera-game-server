@@ -33,7 +33,7 @@ export function zip(files, method = 8) {
 }
 
 const FAKES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fakes');
-export const FILES = 'https://links.example.workers.dev/wads';
+export const FILES = 'https://games.example.com/wads';
 
 // [rc4l] A server host that is a folder on this computer, with stand-ins for docker, root and the firewall unless told otherwise; host.sh and on-host.sh are the real ones.
 export class Here extends Host {
@@ -45,7 +45,7 @@ export class Here extends Host {
   }
 }
 
-export const want = (id, more = {}) => { const [entry, variant = ''] = id.split('/'); return { id, entry, variant, server: 'here', release: 'v1', name: '', players: '', port: 0, sends: null, mark: 'm1', page: { name: id }, ...more }; };
+export const want = (id, more = {}) => { const [entry, variant = ''] = id.split('/'); return { id, entry, variant, server: 'here', release: 'v1', name: '', port: 0, sends: null, mark: 'm1', page: { name: id }, ...more }; };
 
 // [rc4l] One run of the command against the host: what it planned, and what happened to each.
 export async function publishTo(host, wanted, files, imageOf = (release) => `img:${release}`) {
@@ -53,7 +53,7 @@ export async function publishTo(host, wanted, files, imageOf = (release) => `img
   const { plan, stops } = compare(wanted, new Map([['here', now]]), files);
   const happened = [], notes = [];
   const starts = plan.filter((p) => p.change).map((p) => ({ ...p, image: imageOf(p.release), files, record: { id: p.id, release: p.release, port: p.port, mark: p.mark, files, page: p.page } }));
-  if (starts.length || stops.length) await host.change({ starts, stops, adminPassword: 'hunter2' }, { onStep: (what, id, detail) => what !== 'starting' && happened.push([what, id, detail].filter(Boolean).join(' ')), onNote: (l) => notes.push(l) });
+  if (starts.length || stops.length) await host.change({ starts, stops, rconPassword: 'hunter2' }, { onStep: (what, id, detail) => what !== 'starting' && happened.push([what, id, detail].filter(Boolean).join(' ')), onNote: (l) => notes.push(l) });
   return { plan: Object.fromEntries(plan.map((p) => [p.id, p.change])), ports: Object.fromEntries(plan.map((p) => [p.id, p.port])), happened, notes: notes.join('\n') };
 }
 

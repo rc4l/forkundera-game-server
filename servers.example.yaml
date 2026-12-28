@@ -1,16 +1,21 @@
-# Your server. Use what you type after
-# "ssh", like fua or you@203.0.113.5
-server:
+# Your hosting machine. Use what you type
+# after "ssh", like root@203.0.113.5
+ssh_login:
 
-# The website your links open on,
-# like fua.cantstopscrolling.net
-# Don't have a website? Leave this blank and
-# Cloudflare gives you an address for free.
+# Your domain on Cloudflare, where people play
+# in their browser, like fua.cantstopscrolling.net
+# Leave this blank if you don't want a web build.
 site:
 
 # Which release to run. Pick one from
 # github.com/rc4l/ForkUnderA/releases
 release: v0.3.4
+
+# Lets you control your game servers from inside
+# the game. Make one up, letters and numbers only.
+# Once it's here, don't share this file.
+# Blank: nobody can control them that way.
+rcon_password:
 
 # What to host, one line each.
 # Built-in ones, like classicctf, need no files.

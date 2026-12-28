@@ -48,6 +48,9 @@ export function choose(id, addon) {
   return { name: variant?.name || addon.name || entry, iwad: (addon.iwad || '').toLowerCase(), map: variant?.map || addon.map || '', cfg: variant?.cfg || 'server.cfg', files };
 }
 
+// [rc4l] What the server list calls it: the experience's own name, or '' when its server.cfg already says, without what a server's settings can't hold.
+export const listName = (name, config) => (/^\s*(?:set\s+)?sv_hostname\b/im.test(config) ? '' : name.replace(/["\\$\x00-\x1f]/g, '').replace(/^[\s+-]+/, ''));
+
 export const md5 = (data) => crypto.createHash('md5').update(data).digest('hex');
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 

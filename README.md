@@ -23,20 +23,18 @@
 
 1. **Get a game server.** Any Linux computer that stays on, your own or rented from somewhere like [DigitalOcean](https://docs.digitalocean.com/products/droplets/getting-started/quickstart/), that you can sign in to with [`ssh`](https://www.cloudflare.com/learning/access-management/what-is-ssh/).
 2. **Get a web host.** It lets people play in their browser. This example uses [Cloudflare](https://developers.cloudflare.com/r2/get-started/).
-3. **Get this example.** Download it, and install [Node.js](https://nodejs.org).
-4. **Say what to host.**
+3. **Get a domain.** It's the web address people visit to play. [Buy one from Cloudflare](https://developers.cloudflare.com/registrar/get-started/register-domain/), or [connect one you own](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/). Skip this if you don't want a web build.
+4. **Get this example.** Download it, and install [Node.js](https://nodejs.org).
+5. **Say what to host.**
 
    <ol type="a">
    <li>Copy <code>servers.example.yaml</code> and name the copy <code>servers.yaml</code>.</li>
-   <li>Open <code>servers.yaml</code> in any text editor.</li>
-   <li>Next to <code>server</code>, put what you type after <code>ssh</code> to sign in, like <code>you@203.0.113.5</code>.</li>
-   <li>Next to <code>site</code>, put a web address you own, or leave it blank and Cloudflare gives you a free one, like <code>yourname.workers.dev</code>.</li>
-   <li>Next to <code>release</code>, put a version from the <a href="https://github.com/rc4l/ForkUnderA/releases">releases page</a>.</li>
-   <li>Under <code>experiences</code>, list what to host. <code>classicctf</code> is already there to try.</li>
-   <li>Copy <code>.env.example</code> and name the copy <code>.env</code>. It holds your passwords and keys, and you can leave them all blank.</li>
+   <li>Copy <code>.env.example</code> and name the copy <code>.env</code>.</li>
+   <li>Open <code>servers.yaml</code> in any text editor and fill it in. <a href="#schemas">Schemas</a> explains each setting.</li>
+   <li>Open <code>.env</code> in any text editor and fill it in, or leave it all blank. <a href="#schemas">Schemas</a> explains each setting.</li>
    </ol>
 
-5. **Go live.**
+6. **Go live.**
 
    <ol type="a">
    <li>On your own computer, open a terminal in the example's folder and run <code>node publish.mjs</code>.</li>
@@ -53,3 +51,23 @@
    docker run -p 10666:10666/udp -p 10666:10666 -e FUA_PORT=10666 ghcr.io/rc4l/forkundera-game-server rocketjump
    ```
 2. **Play.** Open ForkUnderA and type `connect localhost:10666` in its console, or look for it in the in-engine server browser.
+
+## Schemas
+
+### `servers.yaml`
+
+| Name | What it does | Examples |
+|---|---|---|
+| `ssh_login` | The hosting machine to run on. Typically formatted as `username@ipaddress`. | `root@203.0.113.5`, `ubuntu@203.0.113.5` |
+| `site` | The web address of your domain [registered on Cloudflare](https://developers.cloudflare.com/registrar/get-started/register-domain/). Leave blank if you don't want to deploy a web build. | `fua.cantstopscrolling.net`, `games.example.com` |
+| `release` | The version of ForkUnderA to run from the [releases page](https://github.com/rc4l/ForkUnderA/releases). | `v0.3.4`, `v0.3.2.LINKS.0` |
+| `rcon_password` | Lets you control your game servers from inside the game, letters and numbers only. | `rocket42`, `MyPassword123` |
+| `experiences` | What to host, and each can define its own `ssh_login`, `release` or `port` if it needs one. | `classicctf`, `rocketjump/sloth`, `mygame` |
+| `port` | The port this game server occupies. If left empty, a port will be auto assigned, ordered from top to bottom starting with `10666`. | `10666`, `10700` |
+
+### `.env`
+
+| Name | What it does | Examples |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Signs in to Cloudflare for you, instead of in your browser. | `your-cloudflare-token` |
+| `SSH_KEY_FILE` | Where your `ssh` key file is, if `ssh` needs to be told. | `~/.ssh/id_ed25519`, `C:/Users/you/.ssh/id_ed25519` |
