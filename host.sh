@@ -335,7 +335,7 @@ chmod 600 "${DIR}/docker-compose.yml"
 BROWSER_PORT=$((PORT + 10000))
 [ "${BROWSER_PORT}" -le 65535 ] || BROWSER_PORT=""
 
-if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "^Status: active"; then
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep "^Status: active" >/dev/null; then
 	log "opening ${PORT}/udp and ${PORT}/tcp (ufw)"
 	ufw allow "${PORT}/udp" >/dev/null || warn "could not add the ufw udp rule"
 	ufw allow "${PORT}/tcp" >/dev/null || warn "could not add the ufw tcp rule"
@@ -393,7 +393,8 @@ log "waiting for the server to come up"
 ready=0
 waited=0
 while [ "${waited}" -lt 30 ]; do
-	if docker logs "fua-${INSTANCE}" 2>&1 | grep -q "UDP Initialized"; then ready=1; break; fi
+	# [rc4l] Not grep -q: it stops reading at the match, which with pipefail turns a server that logs more after it into a failed one.
+	if docker logs "fua-${INSTANCE}" 2>&1 | grep "UDP Initialized" >/dev/null; then ready=1; break; fi
 	if [ "$(docker inspect -f '{{.State.Running}}' "fua-${INSTANCE}" 2>/dev/null)" != "true" ]; then break; fi
 	# [rc4l] A download is not a server failing to start, however long it takes, and the container gives up on a stuck one itself.
 	docker logs --tail 1 "fua-${INSTANCE}" 2>&1 | grep -q "\[fua-entry\]   trying " || waited=$(( waited + 1 ))

@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,6 +18,8 @@ import { onScreen, wad } from './helpers.mjs';
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const INDEX = '<!doctype html><html><head><title>ForkUnderA</title></head><body><script src="fua.js"></script></body></html>';
 const LEVEL = wad(['MAP01', 'THINGS']);
+const FREE = wad(['A']), FREE_SUM = crypto.createHash('sha256').update(FREE).digest('hex');
+const INI = '[LastRun]\nVersion-fua=3\n[Doom.Player]\nname=Zo\xeb "\\"\n[Doom.Bindings]\nw=+forward\ne=kick\n';
 
 let root, world;
 beforeEach(() => {
@@ -43,8 +46,8 @@ function outside() {
     releases: {
       checkServer: async (release) => { if (release === 'v0') throw new Mistake('v0 has no server'); },
       imageOf: (r) => `img:${r}`,
-      getPage: async (release, dir) => { if (release === 'v0') throw new Mistake('v0 is too old'); fs.mkdirSync(path.join(dir, 'data'), { recursive: true }); fs.writeFileSync(path.join(dir, 'index.html'), INDEX); fs.writeFileSync(path.join(dir, 'data/freedoom2.wad.gz'), ''); },
-      getLists: async () => ({ free: readList('freedoom2.wad | - | a\nmegagame.wad | - | b'), paid: readList('doom2.wad | - | c'), mirrors: ['https://mirror'] }),
+      getPage: async (release, dir) => { if (release === 'v0') throw new Mistake('v0 is too old'); fs.mkdirSync(path.join(dir, 'data'), { recursive: true }); fs.writeFileSync(path.join(dir, 'index.html'), INDEX); fs.writeFileSync(path.join(dir, 'data/freedoom2.wad.gz'), ''); if (release !== 'v1') fs.writeFileSync(path.join(dir, 'ini.js'), ''); },
+      getLists: async () => ({ free: readList(`freedoom2.wad | - | a\nmegagame.wad | ${FREE_SUM} | b`), paid: readList('doom2.wad | - | c'), mirrors: ['https://mirror'] }),
       download: async (f, mirrors) => { world.mirrors = mirrors; return world.lost ? null : LEVEL; },
     },
     cloudflare: {
@@ -188,7 +191,11 @@ test('what can’t go online is refused before anything is touched', async () =>
   servers('ssh_login: a\nsite: games.example.com\nrelease: v0\nexperiences:\n  ctf:\n');
   await refuses(/v0 is too old/);
   servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  mega:\n');
-  await refuses(/mega plays on megagame\.wad, which links can't load yet/);
+  await refuses(/mega: Links to v1 can't load megagame\.wad\. Use a newer release\./);
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v2\nexperiences:\n  mega:\n');
+  await refuses(/mega: Put megagame\.wad in the iwads folder\./);
+  write('iwads/megagame.wad', LEVEL);
+  await refuses(/mega: The megagame\.wad in the iwads folder isn't a version v2 knows is free\./);
   servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  nope:\n');
   await refuses(/There's no experiences\/nope folder\./);
   servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  mine:\n');
@@ -207,6 +214,44 @@ test('what can’t go online is refused before anything is touched', async () =>
   await refuses(/mine: mine\.wad is over 315 MB/);
   write('.env', 'SSH_KEY_FILE=nowhere.key');
   await refuses(/\.env: There's no key file at nowhere\.key/);
+});
+
+test('a free game the page doesn’t carry goes online with the WADs, and its link loads it', async () => {
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v2\nexperiences:\n  mega:\n');
+  write('iwads/MEGAGAME.WAD', FREE);
+  world.loads = 'megagame.wad';
+  assert.ok(await publish());
+  assert.equal(world.online['megagame.wad'], md5(FREE));
+  assert.equal(world.game.name, 'megagame.wad');
+  const { iwad, files } = pages(world.deploys.at(-1)).mega;
+  assert.deepEqual([iwad, files[0], files.length], ['megagame.wad', { name: 'megagame.wad', url: '/wads/megagame.wad', size: FREE.length }, 2]);
+  await publish();
+  assert.match(world.said, /mega {3}no change\n/);
+});
+
+test('a link starts players on the ini its experience names, and a changed one updates its server', async () => {
+  const addon = (more) => write('experiences/ctf/addon.json', JSON.stringify({ name: 'Classic CTF', iwad: 'doom2.wad', ini: 'player.ini', files: [], ...more })), at = (release) => servers(`ssh_login: a\nsite: games.example.com\nrelease: ${release}\nexperiences:\n  ctf:\n`);
+  addon();
+  at('v2');
+  await assert.rejects(publish(), /experiences\/ctf needs the player\.ini that its addon\.json asks for\./);
+  fs.writeFileSync(path.join(root, 'experiences/ctf/player.ini'), INI, 'latin1');
+  at('v1');
+  await assert.rejects(publish(), /ctf: Links to v1 can't start players on an ini\. Use a newer release\./);
+  assert.ok(!world.begun);
+  at('v2');
+  await publish();
+  assert.deepEqual(pages(world.deploys.at(-1)).ctf.ini, { id: 'ctf/player.ini', text: INI });
+  await publish();
+  assert.match(world.said, /ctf {3}no change\n/);
+  assert.deepEqual(pages(world.deploys.at(-1)).ctf.ini.text, INI);
+  fs.writeFileSync(path.join(root, 'experiences/ctf/player.ini'), INI.replace('kick', 'jump'), 'latin1');
+  await publish();
+  assert.match(world.said, /ctf {3}settings changed\n/);
+  addon({ variants: [{ id: 'hard', ini: 'hard.ini' }] });
+  write('experiences/ctf/hard.ini', '[Doom.Player]\nname=Hard\n');
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v2\nexperiences:\n  ctf/hard:\n');
+  await publish();
+  assert.equal(pages(world.deploys.at(-1))['ctf/hard'].ini.id, 'ctf/hard.ini');
 });
 
 test('two different WADs can’t have one name', async () => {

@@ -16,7 +16,7 @@ const files = execFileSync('git', ['ls-files', 'experiences'], { cwd: ROOT, enco
 test('every experience that comes with this can be hosted, in each of its ways to play, with no WADs of its own', () => {
   const entries = [...new Set(files.map((f) => f.split('/')[1]))];
   assert.ok(entries.includes('classicctf'));
-  assert.deepEqual(files.filter((f) => !/^experiences\/[a-z0-9]+\/(addon\.json|[a-z0-9]+\.cfg)$/.test(f)), []);
+  assert.deepEqual(files.filter((f) => !/^experiences\/[a-z0-9]+\/(addon\.json|[a-z0-9]+\.(cfg|ini))$/.test(f)), []);
   for (const entry of entries) {
     const { addon, configs } = readExperience(ROOT, entry);
     for (const id of [entry, ...(addon.variants ?? []).map((v) => `${entry}/${v.id}`)]) {
@@ -24,6 +24,17 @@ test('every experience that comes with this can be hosted, in each of its ways t
       const x = choose(id, addon);
       assert.ok(x.iwad && x.files.length && configs[x.cfg], id);
       for (const f of x.files) assert.match(f.md5, /^[0-9a-f]{32}$/, `${id}: ${f.name}`);
+    }
+  }
+});
+
+// [rc4l] Skulltag's own announcer is a file of its own, which its content pack doesn't have.
+test('every experience on Skulltag has its announcer right after it', () => {
+  for (const entry of new Set(files.map((f) => f.split('/')[1]))) {
+    const { addon } = readExperience(ROOT, entry);
+    for (const list of [addon.files ?? [], ...(addon.variants ?? []).map((v) => v.files ?? [])]) {
+      const at = list.findIndex((f) => /^skulltag_content/i.test(f.name));
+      if (at >= 0) assert.deepEqual(list[at + 1], { name: 'skulltag_98a_announcer_v2.pk3', md5: '71f9ff36f536bcb2f5a029aa9da4a3de' }, entry);
     }
   }
 });

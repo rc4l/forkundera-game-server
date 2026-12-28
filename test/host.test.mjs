@@ -128,6 +128,15 @@ test('a server that is stopped keeps its port, and one that is restarted has to 
   assert.match(notes.join('\n'), /no good \+sv_rconpassword \*\*\*/);
 });
 
+test('a record comes back as it was, whatever its ini holds', async (t) => {
+  const alone = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-host-')), host = new Here(alone);
+  t.after(() => fs.rmSync(alone, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(alone, 'fake'));
+  const page = { name: 'a', ini: { id: 'a/a.ini', text: '[Doom.Player]\r\nname=O\'Zo\xeb "$HOME" `x` \\c[Red]\\t%s\n' } };
+  await publishTo(host, [want('a', { page })], FILES);
+  assert.deepEqual((await host.look()).records[0].page, page);
+});
+
 test('one’s own IWAD goes in the store every server on the host shares', async (t) => {
   const alone = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-host-'));
   t.after(() => fs.rmSync(alone, { recursive: true, force: true }));

@@ -10,14 +10,14 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-// [rc4l] What a host says about itself, without needing root: its address, the ports in use, and the servers this command made (on-host.sh keeps a record of each).
+// [rc4l] What a host says about itself, without needing root: its address, the ports in use, and the servers this command made (on-host.sh keeps a record of each, which can hold a \n that some shells' echo would break the line at).
 export const LOOK = `R=\${FUA_ROOT:-/opt/forkundera-game-server}
 echo "@@machine $(cat /etc/machine-id 2>/dev/null)"
 echo "@@ip $(curl -fsS --max-time 8 https://api.ipify.org 2>/dev/null)"
 for d in "$R"/instances/*/; do [ -d "$d" ] && echo "@@port $(basename "$d" | sed 's/.*-//')"; done
 ss -Htuln 2>/dev/null | awk '{print $5}' | sed 's/.*:/@@port /' | sort -u
 if up=$(docker ps --format '{{.Names}}' 2>/dev/null || sudo -n docker ps --format '{{.Names}}' 2>/dev/null); then echo "@@docker"; for n in $up; do echo "@@up $n"; done; fi
-for f in "$R"/published/*; do [ -f "$f" ] && echo "@@record $(basename "$f") $(tr '\\n' ' ' < "$f")"; done
+for f in "$R"/published/*; do [ -f "$f" ] && printf '@@record %s %s\\n' "$(basename "$f")" "$(tr '\\n' ' ' < "$f")"; done
 for f in "$R"/stopped/*; do [ -f "$f" ] && echo "@@stopped $(basename "$f")"; done
 true
 `;
