@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="32 24 636 602" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" text-anchor="middle" role="img" aria-label="You send your files to a web host and start the game on a game server. Browser players click your link, get the game from the web host and play on your game server. Desktop players join your game server straight from the app.">
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#7c3aed"/></marker></defs>
+  <g fill="none" stroke="#7c3aed" stroke-width="3.5">
+    <path d="M228 98H170Q150 98 150 118V232" marker-end="url(#arrow)"/>
+    <path d="M472 98H530Q550 98 550 118V232" marker-end="url(#arrow)"/>
+    <path d="M150 387V474" marker-end="url(#arrow)"/>
+    <path d="M273 552H330Q350 552 350 532V330Q350 310 370 310H427" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <path d="M550 388V474" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  </g>
+  <g font-size="24" font-weight="600" fill="#24123a">
+    <text x="124" y="76">send your files</text>
+    <text x="576" y="76">start the game</text>
+    <text x="164" y="438" text-anchor="start">sends the game</text>
+    <text x="364" y="438" text-anchor="start">play</text>
+    <text x="564" y="438" text-anchor="start">play</text>
+  </g>
+  <g>
+    <rect x="235" y="28" width="230" height="140" rx="16" fill="#2b1a40" stroke="#7d4bb3" stroke-width="2"/>
+    <g transform="translate(322 42)" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="6" width="40" height="28" rx="4"/><path d="M2 44H54"/></g>
+    <text x="350" y="124" font-size="26" font-weight="700" fill="#fff">You</text>
+    <text x="350" y="151" font-size="20" fill="#dcc8f5">run one command</text>
+  </g>
+  <g>
+    <rect x="35" y="240" width="230" height="140" rx="16" fill="#2b1a40" stroke="#7d4bb3" stroke-width="2"/>
+    <g transform="translate(122 254)" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="48" height="41" rx="5"/><path d="M4 17H52M11 11H12M18 11H19M28 23V38M21 31L28 38L35 31"/></g>
+    <text x="150" y="336" font-size="26" font-weight="700" fill="#fff">Web host</text>
+    <text x="150" y="363" font-size="20" fill="#dcc8f5">holds your files</text>
+  </g>
+  <g>
+    <rect x="435" y="240" width="230" height="140" rx="16" fill="#5a1a96" stroke="#d9b3ff" stroke-width="2"/>
+    <g transform="translate(522 254)" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="44" height="19" rx="4"/><rect x="6" y="28" width="44" height="19" rx="4"/><path d="M15 12.5H16M15 37.5H16M27 12.5H41M27 37.5H41"/></g>
+    <text x="550" y="336" font-size="26" font-weight="700" fill="#fff">Game server</text>
+    <text x="550" y="363" font-size="20" fill="#dcc8f5">runs the match</text>
+  </g>
+  <g>
+    <rect x="35" y="482" width="230" height="140" rx="16" fill="#2b1a40" stroke="#7d4bb3" stroke-width="2"/>
+    <g transform="translate(122 496)" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="28" cy="25" r="22"/><path d="M6 25H50M28 3C18 11 18 39 28 47M28 3C38 11 38 39 28 47"/></g>
+    <text x="150" y="578" font-size="26" font-weight="700" fill="#fff">Browser players</text>
+    <text x="150" y="605" font-size="20" fill="#dcc8f5">click your link</text>
+  </g>
+  <g>
+    <rect x="435" y="482" width="230" height="140" rx="16" fill="#2b1a40" stroke="#7d4bb3" stroke-width="2"/>
+    <g transform="translate(522 496)" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="50" height="32" rx="4"/><path d="M28 36V46M17 47H39"/></g>
+    <text x="550" y="578" font-size="26" font-weight="700" fill="#fff">Desktop players</text>
+    <text x="550" y="605" font-size="20" fill="#dcc8f5">join from the app</text>
+  </g>
+</svg>
