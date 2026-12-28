@@ -314,6 +314,16 @@ test('one whose WAD no mirror has takes it from its folder', async () => {
   assert.equal(pages(world.deploys[0]).ctf.name, 'Classic CTF');
 });
 
+test('a WAD in the folder has to be the one addon.json asks for', async () => {
+  const other = wad(['MAP01', 'THINGS', 'OLD']);
+  write('experiences/ctf/wads/CTF.wad', other);
+  for (const site of ['', 'games.example.com']) {
+    servers(`ssh_login: a\nsite: ${site}\nrelease: v1\nexperiences:\n  ctf:\n`);
+    await assert.rejects(publish(), (e) => e.message === `ctf: The CTF.wad in experiences/ctf/wads isn't the one addon.json asks for. Replace it, or change its md5 in addon.json to ${md5(other)}.`);
+  }
+  assert.deepEqual([world.asked, world.started, world.online], [0, [], {}]);
+});
+
 test('a host whose address changed keeps its servers, and its links follow it', async () => {
   servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  one:\n');
   await publish();

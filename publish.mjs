@@ -87,7 +87,9 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
     if (fs.existsSync(mine)) {
       if (address && fs.statSync(mine).size > MAX_WAD) throw new Mistake(`${id}: ${f.name} is over 315 MB, which is more than Cloudflare's tool can send.`);
       data = fs.readFileSync(mine);
-      sum = md5(data);
+      const own = md5(data);
+      if (sum && sum !== own) throw new Mistake(`${id}: The ${f.name} in experiences/${id.split('/')[0]}/wads isn't the one addon.json asks for. Replace it, or change its md5 in addon.json to ${own}.`);
+      sum = own;
     }
     if (!sum) throw new Mistake(`${id}: Put ${f.name} in experiences/${id.split('/')[0]}/wads.`);
     if (!address && data && !await download({ name: f.name, sum }, (await lists(release)).mirrors, Infinity)) throw new Mistake(`${id}: No mirror has ${f.name}, so players could only get it from a site. Fill in "site" in servers.yaml to host this one.`);

@@ -26,13 +26,12 @@
 2. **Get a web host.** It lets people play in their browser. This example uses [Cloudflare](https://developers.cloudflare.com/r2/get-started/).
 3. **Get a domain.** It's the web address people visit to play. [Buy one from Cloudflare](https://developers.cloudflare.com/registrar/get-started/register-domain/), or [connect one you own](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/). Skip this if you don't want a web build.
 4. **Get this example.** Download it, and install [Node.js](https://nodejs.org).
-5. **Set up your experience.**
+5. **Set up your experiences.**
 
    <ol type="a">
-   <li>Put IWADs you own, like <code>doom2.wad</code>, in the <code>iwads</code> folder. It comes with Freedoom, which stands in for any you don't have.</li>
-   <li>Pick a folder in <code>experiences</code>, or copy one and rename the copy to make your own.</li>
-   <li>For your own, make a <code>wads</code> folder in it and put your <code>.wad</code> and <code>.pk3</code> files there.</li>
-   <li>Then open its <code>addon.json</code> and <code>server.cfg</code> in any text editor and fill them in. <a href="#schemas">Schemas</a> explains each setting.</li>
+   <li>Put IWADs you own, like <code>doom2.wad</code>, in the <code>iwads</code> folder.</li>
+   <li>Review the <code>experiences</code> folder and make adjustments as needed, with <a href="#schemas">Schemas</a> explaining each setting.</li>
+   <li>WADs go in <code>experiences/*/wads</code> and have to match the <code>md5</code> in <code>addon.json</code>, and any you leave out are downloaded if a mirror has them.</li>
    </ol>
 
 6. **Say what to host.**
