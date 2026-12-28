@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 rc4l
+
+// [rc4l] What an experience loads and plays: its addon.json, the way of playing asked for, and what its files hold.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Mistake } from './config.mjs';
+import { readZip } from './zip.mjs';
+
+// [rc4l] Cloudflare's tool sends no file over 300 MiB.
+export const MAX_WAD = 300 * 1024 * 1024;
+
+const EXAMPLE = `{
+  "name": "My Game",
+  "iwad": "doom2.wad",
+  "files": [
+    { "name": "mygame.wad" }
+  ]
+}`;
+
+// [rc4l] A folder of the person's own, or null when there is none; one without an addon.json only holds WADs for a built-in experience, and has no addon.
+export function readOwn(root, entry) {
+  const dir = path.join(root, 'experiences', entry);
+  if (!fs.existsSync(dir)) return null;
+  const file = path.join(dir, 'addon.json');
+  if (!fs.existsSync(file)) return { addon: null, configs: {}, wads: path.join(dir, 'wads') };
+  let addon;
+  try { addon = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch (e) { throw new Mistake(`experiences/${entry}/addon.json has a mistake in it: ${e.message}`); }
+  const configs = {};
+  for (const f of fs.readdirSync(dir)) if (/\.cfg$/i.test(f)) configs[f] = fs.readFileSync(path.join(dir, f), 'utf8');
+  return { addon, configs, wads: path.join(dir, 'wads') };
+}
+
+// [rc4l] What to say when an experience is neither built in nor finished.
+export const unknown = (entry, release, own) => new Mistake(own ? `experiences/${entry} needs an addon.json that says what to load, like this:\n\n${EXAMPLE}` : `${release} has no built-in experience called ${entry}, and there's no experiences/${entry} folder.`);
+
+// [rc4l] The shared files then the variant's own, in the order the server's container loads them (scripts/game-server-entrypoint.sh in ForkUnderA).
+export function choose(id, addon) {
+  const [entry, wanted] = id.split('/');
+  const variants = addon.variants ?? [];
+  const variant = wanted ? variants.find((v) => v.id === wanted) : variants.find((v) => v.default) ?? variants[0];
+  if (wanted && !variant) throw new Mistake(variants.length ? `${entry} has no "${wanted}". It has ${variants.map((v) => v.id).join(', ')}.` : `${entry} only has one way to play, so write it as ${entry}:`);
+  const files = [...(addon.files ?? []), ...(variant?.files ?? [])];
+  for (const f of files) {
+    if (!/^[A-Za-z0-9_][A-Za-z0-9_.+()-]*$/.test(f.name ?? '') || f.name.includes('..')) throw new Mistake(`${entry}: Rename "${f.name}" to use only letters, numbers, dots, dashes and underscores.`);
+  }
+  return { name: variant?.name || addon.name || entry, iwad: (addon.iwad || '').toLowerCase(), map: variant?.map || addon.map || '', cfg: variant?.cfg || 'server.cfg', files };
+}
+
+export const md5 = (data) => crypto.createHash('md5').update(data).digest('hex');
+const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
+
+// [rc4l] The levels a WAD or pk3 holds, or null for one that can't be read.
+export function levelsIn(data) {
+  const magic = data.toString('latin1', 0, 4);
+  if (magic === 'IWAD' || magic === 'PWAD') {
+    const count = data.readInt32LE(4), start = data.readInt32LE(8), levels = [];
+    const nameAt = (i) => data.toString('latin1', start + i * 16 + 8, start + i * 16 + 16).replace(/\0.*$/s, '').toUpperCase();
+    for (let i = 1; i < count && start + (i + 1) * 16 <= data.length; i++) if (['THINGS', 'TEXTMAP'].includes(nameAt(i))) levels.push(nameAt(i - 1));
+    return levels;
+  }
+  if (magic !== 'PK\x03\x04') return null;
+  return readZip(data).flatMap(({ name, read }) => {
+    if (/^maps\/[^/]+\.wad$/i.test(name)) return [path.posix.basename(name).slice(0, -4).toUpperCase()];
+    return /^[^/]+\.wad$/i.test(name) ? levelsIn(read()) ?? [] : [];
+  });
+}
+
+// [rc4l] Whether it plays the game's own levels, which only match for players on the same game file as the server.
+export function playsOwnLevels({ map, config, files }) {
+  const held = files.map(levelsIn);
+  if (held.includes(null)) return false;
+  const levels = new Set(held.flat());
+  const asked = [map, ...[...(config || '').matchAll(/^\s*(?:addmap|insertmap|map)\s+"?([A-Za-z0-9_]+)/gim)].map((m) => m[1])].filter(Boolean);
+  return asked.length ? asked.some((m) => !levels.has(m.toUpperCase())) : !levels.size;
+}
+
+// [rc4l] ForkUnderA's lists, each line's fields split at its bars.
+export const readList = (text) => text.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.split('|').map((f) => f.trim().toLowerCase()));
+
+// [rc4l] Whether a file is a game people have to buy, which must never go online: a known copy under any name, or any whole game the free list doesn't have.
+export function isPaidGame(name, data, { free, paid }) {
+  const low = name.toLowerCase(), sum = sha256(data);
+  if (paid.some(([n, s]) => n === low || s === sum)) return true;
+  return data.toString('latin1', 0, 4) === 'IWAD' && !free.some(([n, s]) => n === low && (s === '-' || s === sum));
+}

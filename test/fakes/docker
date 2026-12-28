@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# [rc4l] A stand-in for docker, keeping each container as a folder in $FAKE: an image with "broken" in its name never starts.
+box() { sed -n 's/.*container_name: //p' "$1"; }
+case "$1" in
+	compose)
+		[ "$2" = version ] && exit 0
+		file="$3"; name="$(box "${file}")"
+		case "$4" in
+			up) rm -rf "${FAKE}/${name}"; mkdir -p "${FAKE}/${name}"; cp "${file}" "${FAKE}/${name}/compose"; date +%s%N > "${FAKE}/${name}/started" ;;
+			down) rm -rf "${FAKE}/${name}" ;;
+		esac ;;
+	run) echo 999 ;;
+	ps) ls "${FAKE}" ;;
+	inspect) name="${*: -1}"; [ -d "${FAKE}/${name}" ] && ! grep -q broken "${FAKE}/${name}/compose" && echo true || echo false ;;
+	logs)
+		name="${*: -1}"
+		if grep -q broken "${FAKE}/${name}/compose"; then echo "[fua-entry] ERROR: no good +sv_rconpassword hunter2 here"; else
+			echo "[fua-entry] exec:   /opt/forkundera/forkundera-server -host -iwad /opt/forkundera/iwads/freedoom2.wad -file x"; echo "UDP Initialized"
+		fi ;;
+esac

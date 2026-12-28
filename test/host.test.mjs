@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 rc4l
+
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fingerprint, freePort, readLook } from '../publish/host.mjs';
+import { compare } from '../publish.mjs';
+import { FILES, Here, publishTo, want } from './helpers.mjs';
+
+let dir, host;
+const publish = (wanted) => publishTo(host, wanted, FILES);
+before(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-host-')); fs.mkdirSync(path.join(dir, 'fake')); host = new Here(dir); });
+after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+const compose = (instance) => fs.readFileSync(path.join(dir, 'root/instances', instance, 'docker-compose.yml'), 'utf8');
+const startedAt = (instance) => fs.readFileSync(path.join(dir, 'fake', `fua-${instance}`, 'started'), 'utf8');
+
+test('servers are started, left alone, updated, put back, moved and stopped', async (t) => {
+  await t.test('new ones get the first free ports', async () => {
+    const mine = { 'addon.json': '{"name":"It\'s mine"}', 'server.cfg': 'sv_hostname "$HOME `x`"\n' };
+    const r = await publish([want('ctf', { players: '16' }), want('rj/sloth', { sends: mine, name: "Sloth's" })]);
+    assert.deepEqual(r.ports, { ctf: 10666, 'rj/sloth': 10667 });
+    assert.deepEqual(r.happened, ['running ctf freedoom2.wad', 'running rj/sloth freedoom2.wad']);
+    const ctf = compose('ctf-10666'), sloth = compose('rj-sloth-10667');
+    for (const line of ['image: img:v1', 'FUA_ENTRY: "ctf"', 'FUA_PLAYERS: "16"', 'FUA_RCON: "hunter2"', `FUA_MIRRORS: "${FILES}"`, `"+sv_website", "${FILES}"`]) assert.ok(ctf.includes(line), line);
+    assert.ok(!ctf.includes('catalogue'));
+    assert.match(sloth, /experience:\/data\/catalogue\/rj:ro/);
+    assert.match(sloth, /FUA_VARIANT: "sloth"/);
+    assert.match(sloth, /FUA_NAME: "Sloth's"/);
+    assert.equal(fs.readFileSync(path.join(dir, 'root/instances/rj-sloth-10667/experience/server.cfg'), 'utf8'), mine['server.cfg']);
+  });
+
+  await t.test('nothing changed, so nothing restarts', async () => {
+    const before = startedAt('ctf-10666');
+    assert.deepEqual((await publish([want('ctf'), want('rj/sloth')])).plan, { ctf: '', 'rj/sloth': '' });
+    assert.equal(startedAt('ctf-10666'), before);
+  });
+
+  await t.test('a new release updates on the same port, and only what changed', async () => {
+    const before = startedAt('rj-sloth-10667');
+    const r = await publish([want('ctf', { release: 'v2' }), want('rj/sloth')]);
+    assert.deepEqual([r.plan, r.happened], [{ ctf: 'v1 → v2', 'rj/sloth': '' }, ['running ctf freedoom2.wad']]);
+    assert.match(compose('ctf-10666'), /image: img:v2/);
+    assert.equal(startedAt('rj-sloth-10667'), before);
+  });
+
+  await t.test('one that does not start goes back to how it was, and the next is left alone', async () => {
+    const before = startedAt('rj-sloth-10667');
+    const r = await publish([want('ctf', { release: 'broken' }), want('rj/sloth', { release: 'v2' })]);
+    assert.deepEqual(r.happened, ['kept ctf']);
+    assert.match(r.notes, /no good \+sv_rconpassword \*\*\*/);
+    assert.match(compose('ctf-10666'), /image: img:v2/);
+    assert.equal(startedAt('rj-sloth-10667'), before);
+    assert.deepEqual((await publish([want('ctf', { release: 'v2' }), want('rj/sloth')])).plan, { ctf: '', 'rj/sloth': '' });
+  });
+
+  await t.test('a new one that does not start leaves nothing behind', async () => {
+    const r = await publish([want('ctf', { release: 'v2' }), want('rj/sloth'), want('bad', { release: 'broken' })]);
+    assert.deepEqual(r.happened, ['failed bad']);
+    assert.ok(!fs.existsSync(path.join(dir, 'root/instances/bad-10668')));
+  });
+
+  await t.test('one given another port moves there', async () => {
+    const r = await publish([want('ctf', { release: 'v2', port: 10700 }), want('rj/sloth')]);
+    assert.deepEqual(r.plan, { ctf: 'settings changed', 'rj/sloth': '' });
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'fake')).sort(), ['fua-ctf-10700', 'fua-rj-sloth-10667']);
+  });
+
+  await t.test('one that stopped by itself is started again', async () => {
+    fs.rmSync(path.join(dir, 'fake/fua-ctf-10700'), { recursive: true });
+    assert.equal((await publish([want('ctf', { release: 'v2', port: 10700 }), want('rj/sloth')])).plan.ctf, 'stopped, will start again');
+  });
+
+  await t.test('one taken out of the file is stopped, and one started by hand is not', async () => {
+    fs.mkdirSync(path.join(dir, 'root/instances/byhand-10666'), { recursive: true });
+    const r = await publish([want('ctf', { release: 'v2', port: 10700 }), want('new')]);
+    assert.deepEqual(r.happened, ['running new freedoom2.wad', 'stopped rj/sloth']);
+    assert.equal(r.ports.new, 10668);
+    assert.ok(fs.existsSync(path.join(dir, 'root/instances/byhand-10666')));
+  });
+
+  await t.test('nothing sent is left in the person’s home', () => {
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['fake', 'root']);
+  });
+});
+
+test('a port something else has is refused, and one of its own is not', () => {
+  const at = (ports, records = []) => new Map([['here', { ports: new Set(ports), records }]]);
+  assert.throws(() => compare([want('a', { port: 10700 })], at([10700]), FILES), /a: Something else on here is using port 10700/);
+  assert.equal(compare([want('a', { port: 10700 })], at([10700], [{ id: 'a', release: 'v1', mark: 'm1', port: 10700, files: FILES, running: true }]), FILES).plan[0].change, '');
+  assert.equal(freePort(new Set([10666, 20667])), 10668);
+});
+
+test('a new address for the files restarts a server, except where the address is not known yet', () => {
+  const old = (files) => new Map([['here', { ports: new Set([10666]), records: [{ id: 'a', release: 'v1', mark: 'm1', port: 10666, files, running: true }] }]]);
+  assert.equal(compare([want('a')], old('https://old.example.com/wads'), FILES).plan[0].change, 'settings changed');
+  assert.equal(compare([want('a')], old(FILES), '').plan[0].change, '');
+  assert.equal(compare([want('a')], old('https://old.example.com/wads'), '').plan[0].change, 'settings changed');
+});
+
+test('a host that will not say what is running is taken to be running everything', () => {
+  const said = '@@machine abc\r\n@@ip 203.0.113.5\n@@port 10666\n@@record a-10666 {"id":"a","page":{"name":"x } y"}} freedoom2.wad \n';
+  const { ip, records } = readLook(said);
+  assert.equal(ip, '203.0.113.5');
+  assert.deepEqual(records, [{ instance: 'a-10666', id: 'a', page: { name: 'x } y' }, loaded: 'freedoom2.wad', running: true }]);
+  assert.equal(readLook(`${said}@@docker\n`).records[0].running, false);
+});
+
+test('a fingerprint changes with the password and never holds it', () => {
+  assert.notEqual(fingerprint(['a'], 'one'), fingerprint(['a'], 'two'));
+  assert.equal(fingerprint(['a'], ''), fingerprint(['a'], ''));
+});
