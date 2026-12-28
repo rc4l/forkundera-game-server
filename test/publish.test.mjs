@@ -127,7 +127,7 @@ test('one that does not start keeps its old page, and so does every one after it
   at('v2');
   world.breaks = 'two';
   assert.equal(await publish(), false);
-  assert.match(world.said, /one {5}running\n {2}two {5}didn’t start, so it’s back as it was\n\nit broke/);
+  assert.match(world.said, /one {5}running on .*\n {2}two {5}didn’t start, so it’s back as it was\n\nit broke/);
   const shown = pages(world.deploys.at(-1));
   assert.deepEqual([shown.one.release, shown.two.release, shown.three.release], ['v2', 'v1', 'v1']);
   world.breaks = '';
@@ -349,6 +349,30 @@ test('without a site one’s own WADs have to be on a mirror', async () => {
   world.lost = false;
   assert.ok(await publish());
   assert.deepEqual([world.started, world.mirrors], [[['mine', '', '', '']], ['https://mirror']], 'server.cfg has the name');
+});
+
+test('without a site a missing WAD stops the run before anything is touched, and one a mirror has is only got once', async () => {
+  servers('ssh_login: a\nrelease: v1\nexperiences:\n  one:\n  ctf:\n');
+  world.lost = true;
+  await assert.rejects(publish(), /one: No mirror has CTF\.wad\. If you have it, put it in experiences\/one\/wads and fill in "site" in servers\.yaml\./);
+  assert.deepEqual([world.asked, world.started], [0, []]);
+  world.lost = false;
+  assert.ok(await publish());
+  assert.equal(world.said.match(/Getting CTF\.wad/g).length, 1);
+  assert.deepEqual(world.mirrors, ['https://mirror']);
+  world.lost = true;
+  assert.ok(await publish());
+  assert.doesNotMatch(world.said, /Getting/);
+});
+
+test('a server without its IWAD says what it runs on instead', async () => {
+  servers('ssh_login: a\nrelease: v1\nexperiences:\n  ctf:\n');
+  await publish();
+  assert.match(world.said, /ctf {3}running on freedoom2\.wad, because the hosting machine doesn’t have doom2\.wad\n/);
+  servers('ssh_login: a\nrelease: v2\nexperiences:\n  ctf:\n');
+  world.loads = 'doom2.wad';
+  await publish();
+  assert.match(world.said, /ctf {3}running\n/);
 });
 
 test('a site can come later, and one that did not start with it has no link yet', async () => {

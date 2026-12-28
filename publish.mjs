@@ -90,24 +90,23 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
       sum = md5(data);
     }
     if (!sum) throw new Mistake(`${id}: Put ${f.name} in experiences/${id.split('/')[0]}/wads.`);
-    if (!address) {
-      if (data && !await download({ name: f.name, sum }, (await lists(release)).mirrors, Infinity)) throw new Mistake(`${id}: No mirror has ${f.name}, so players could only get it from a site. Fill in "site" in servers.yaml to host this one.`);
-      return { name: f.name, sum };
-    }
+    if (!address && data && !await download({ name: f.name, sum }, (await lists(release)).mirrors, Infinity)) throw new Mistake(`${id}: No mirror has ${f.name}, so players could only get it from a site. Fill in "site" in servers.yaml to host this one.`);
     const kept = path.join(work, 'wads', sum);
     if (!data && fs.existsSync(kept)) data = fs.readFileSync(kept);
     if (!data) {
       say(`  Getting ${f.name}`);
-      data = await download({ name: f.name, sum }, [online, ...(await lists(release)).mirrors], MAX_WAD);
-      if (!data) throw new Mistake(`${id}: No mirror has ${f.name}. If you have it, put it in experiences/${id.split('/')[0]}/wads.`);
+      data = await download({ name: f.name, sum }, [...(address ? [online] : []), ...(await lists(release)).mirrors], address ? MAX_WAD : Infinity);
+      if (!data) throw new Mistake(`${id}: No mirror has ${f.name}. If you have it, put it in experiences/${id.split('/')[0]}/wads${address ? '' : ' and fill in "site" in servers.yaml'}.`);
     }
-    if (isPaidGame(f.name, data, await lists(release))) throw new Mistake(`${id}: ${f.name} is a game people have to buy, so it can't go online.`);
-    const low = f.name.toLowerCase(), twin = wads.get(low);
-    if (twin && twin.sum !== sum) throw new Mistake(`${id} and ${twin.id} each have a different ${f.name}. Rename one of them.`);
-    if (!twin) {
-      const there = await onlineMd5(address, low);
-      if (there && there !== sum) throw new Mistake(changedWad(id, f.name));
-      wads.set(low, { id, sum, name: f.name, online: there === sum, file: `wads/${sum}` });
+    if (address) {
+      if (isPaidGame(f.name, data, await lists(release))) throw new Mistake(`${id}: ${f.name} is a game people have to buy, so it can't go online.`);
+      const low = f.name.toLowerCase(), twin = wads.get(low);
+      if (twin && twin.sum !== sum) throw new Mistake(`${id} and ${twin.id} each have a different ${f.name}. Rename one of them.`);
+      if (!twin) {
+        const there = await onlineMd5(address, low);
+        if (there && there !== sum) throw new Mistake(changedWad(id, f.name));
+        wads.set(low, { id, sum, name: f.name, online: there === sum, file: `wads/${sum}` });
+      }
     }
     if (!fs.existsSync(kept)) { fs.writeFileSync(`${kept}.part`, data); fs.renameSync(`${kept}.part`, kept); }
     return { name: f.name, sum, data };
@@ -128,7 +127,7 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
     const fill = (list) => list?.map((f) => (sums.has(f.name) ? { ...f, md5: sums.get(f.name) } : f));
     const sends = { 'addon.json': JSON.stringify({ ...addon, files: fill(addon.files), variants: addon.variants?.map((v) => ({ ...v, files: fill(v.files) })) }), ...configs };
     wanted.push({
-      ...e, sends, name: listName(x.name, config),
+      ...e, sends, name: listName(x.name, config), iwad: x.iwad,
       page: address && { name: x.name, iwad: x.iwad, ownLevels: playsOwnLevels({ map: x.map, config, files: files.map((f) => f.data) }), files: files.map((f) => ({ name: f.name, url: `/wads/${f.name.toLowerCase()}`, size: f.data.length })) },
       mark: fingerprint([x, sends], file.rcon_password),
     });
@@ -224,7 +223,8 @@ export async function main(root, { say = (text = '') => console.log(text), ask =
         onStep: (what, id, loaded) => {
           if (what === 'running') { waiting.delete(id); now.get(id).loaded = loaded; }
           if (what === 'kept' || what === 'failed') failed = id;
-          if (what !== 'starting') row(id, { running: 'running', stopped: 'stopped', kept: 'didn’t start, so it’s back as it was', failed: 'didn’t start' }[what]);
+          const { iwad } = starts.find((s) => s.id === id) ?? {};
+          if (what !== 'starting') row(id, { running: loaded && loaded.toLowerCase() !== iwad ? `running on ${loaded}, because the hosting machine doesn’t have ${iwad}` : 'running', stopped: 'stopped', kept: 'didn’t start, so it’s back as it was', failed: 'didn’t start' }[what]);
         },
       });
       if (failed) say(`\n${notes.join('\n')}`);
