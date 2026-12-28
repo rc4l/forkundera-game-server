@@ -61,6 +61,16 @@
    ```
 2. **Play.** Open ForkUnderA and type `connect localhost:10666` in its console, or look for it in the in-engine server browser.
 
+## Server Management
+
+| Command | What it does |
+| --- | --- |
+| `node publish.mjs` | Starts everything in `servers.yaml`, restarts what changed and stops what you took out. |
+| `node publish.mjs stop` | Stops every game server until you run `node publish.mjs` again. |
+| `node publish.mjs stop classicctf` | Stops just the ones you name. |
+| `node publish.mjs restart` | Restarts every game server. |
+| `node publish.mjs restart classicctf` | Restarts just the ones you name. |
+
 ## Schemas
 
 ### `servers.yaml`

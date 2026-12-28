@@ -45,6 +45,16 @@ try {
   assert.deepEqual(owned.happened, ['running mine doom2.wad'], owned.notes);
   assert.match(docker('run', '--rm', '-v', 'forkundera-wads:/data', '--entrypoint', 'stat', imageOf(RELEASE), '-c', '%U %s', '/data/wads', '/data/wads/doom2.wad'), new RegExp(`^fua \\d+\nfua ${data.length}$`));
 
+  const host = new Here(DIR, false), change = async (work) => { const said = []; await host.change({ starts: [], stops: [], rconPassword: '', ...work }, { onStep: (what) => said.push(what), onNote: () => {} }); return said; };
+  const [record] = (await host.look()).records;
+  assert.deepEqual(await change({ pauses: [record] }), ['stopped']);
+  assert.equal(docker('inspect', '-f', '{{.State.Running}}', BOX), 'false');
+  assert.equal((await host.look()).records[0].running, false);
+  assert.deepEqual(await change({ restarts: [record] }), ['restarted']);
+  assert.equal(docker('inspect', '-f', '{{.State.Running}}', BOX), 'true');
+  // [rc4l] Somebody who signs in without being root can still see what's here.
+  assert.match(execFileSync('sudo', ['-u', 'nobody', 'cat', `${DIR}/root/published/mine-10666`], { encoding: 'utf8' }), /"id":"mine"/);
+
   assert.deepEqual((await publish([])).happened, ['stopped mine']);
   assert.equal(docker('ps', '-aq', '--filter', `name=${BOX}`), '');
   console.log('PASS the host’s half with real docker');

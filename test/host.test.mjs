@@ -104,6 +104,29 @@ test('without a site a server is started with no address for its files', async (
   assert.ok(!file.includes('FUA_MIRRORS') && !file.includes('sv_website'), file);
 });
 
+test('a server that is stopped keeps its port, and one that is restarted has to come back', async (t) => {
+  const alone = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-host-'));
+  t.after(() => fs.rmSync(alone, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(alone, 'fake'));
+  const here = new Here(alone), said = [], notes = [];
+  const change = async (work) => { said.length = 0; await here.change({ starts: [], stops: [], rconPassword: '', ...work }, { onStep: (what, id) => said.push(`${what} ${id}`), onNote: (l) => notes.push(l) }); return said; };
+  await publishTo(here, [want('a'), want('b')], '');
+  const [a, b] = (await here.look()).records;
+  assert.deepEqual(await change({ pauses: [a, { id: 'gone', instance: 'gone-1' }] }), ['stopped a', 'failed gone']);
+  assert.ok(fs.existsSync(path.join(alone, 'root/stopped/a-10666')));
+  assert.deepEqual((await here.look()).records.map((r) => r.running), [false, true]);
+  const back = await publishTo(here, [want('a'), want('b')], '');
+  assert.deepEqual([back.plan, back.ports, back.happened], [{ a: 'stopped, will start again', b: '' }, { a: 10666, b: 10667 }, ['running a freedoom2.wad']]);
+  assert.ok(!fs.existsSync(path.join(alone, 'root/stopped/a-10666')));
+  assert.deepEqual(await change({ pauses: [a] }), ['stopped a']);
+  assert.deepEqual(await change({ restarts: [a, b] }), ['restarted a', 'restarted b']);
+  assert.ok(!fs.existsSync(path.join(alone, 'root/stopped/a-10666')));
+  const file = path.join(alone, 'root/instances/b-10667/docker-compose.yml');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('img:v1', 'img:broken'));
+  assert.deepEqual(await change({ restarts: [b] }), ['failed b']);
+  assert.match(notes.join('\n'), /no good \+sv_rconpassword \*\*\*/);
+});
+
 test('one’s own IWAD goes in the store every server on the host shares', async (t) => {
   const alone = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-host-'));
   t.after(() => fs.rmSync(alone, { recursive: true, force: true }));
@@ -127,6 +150,7 @@ test('a host that will not say what is running is taken to be running everything
   assert.equal(ip, '203.0.113.5');
   assert.deepEqual(records, [{ instance: 'a-10666', id: 'a', page: { name: 'x } y' }, loaded: 'freedoom2.wad', running: true }]);
   assert.equal(readLook(`${said}@@docker\n`).records[0].running, false);
+  assert.equal(readLook(`${said}@@stopped a-10666\n`).records[0].running, false);
 });
 
 test('a fingerprint changes with the password and never holds it', () => {
