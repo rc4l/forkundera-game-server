@@ -25,7 +25,7 @@ jobs:
           --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100
           "test/*.test.mjs"
 
-  # [rc4l] The registry's name leads back to the runner, so the server started here is never announced to the real one.
+  # [rc4l] These names lead back to the runner, so the server started here is never listed by the real registry and never sends a crash report.
   docker:
     runs-on: ubuntu-latest
     steps:
@@ -33,7 +33,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: echo "127.0.0.1 $REGISTRY" | sudo tee -a /etc/hosts
-        env:
-          REGISTRY: registry.cantstopscrolling.net
+      - run: for name in registry crash; do echo "127.0.0.1 $name.cantstopscrolling.net"; done | sudo tee -a /etc/hosts
       - run: sudo "$(which node)" test/docker.mjs

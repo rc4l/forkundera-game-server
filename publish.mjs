@@ -18,6 +18,7 @@ import { Mistake, parseServers, readSecrets, setUp, settle } from './publish/con
 import { MAX_WAD, choose, isPaidGame, listName, md5, ownGame, playsOwnLevels, readExperience } from './publish/experience.mjs';
 import { Host, fingerprint, freePort } from './publish/host.mjs';
 import { playPage } from './publish/page.mjs';
+import * as reachParts from './publish/reach.mjs';
 import * as releaseParts from './publish/release.mjs';
 
 const changedWad = (id, name) => `${id}: ${name} has changed, but servers may still need the one that's online. Give the new one a new name.`;
@@ -91,7 +92,7 @@ async function askPerson(question) {
 }
 
 // [rc4l] The whole run, from the folder the files are in; the rest is what it talks to, which its test stands in for. Returns whether every server started.
-export async function main(root, { command = '', names = [], say = (text = '') => console.log(text), ask = askPerson, ServerHost = Host, cloudflare: { Cloudflare, isFree, onlineMd5, untilOnline } = cloudflareParts, releases: { checkServer, download, getLists, getPage, imageOf } = releaseParts } = {}) {
+export async function main(root, { command = '', names = [], say = (text = '') => console.log(text), ask = askPerson, askServer = reachParts.askServer, ServerHost = Host, cloudflare: { Cloudflare, isFree, onlineMd5, untilOnline } = cloudflareParts, releases: { checkServer, download, getLists, getPage, imageOf } = releaseParts } = {}) {
   if (command && !['stop', 'restart'].includes(command)) throw new Mistake(`There's no "${command}" command. You can use stop or restart.`);
   const made = setUp(root);
   if (made.includes('servers.yaml')) {
@@ -289,6 +290,13 @@ export async function main(root, { command = '', names = [], say = (text = '') =
 
   say();
   for (const [id, { record }] of now) { if (address) say(`${address}/play/${id}`); else row(id, `connect ${record.page.connect}`); }
+  // [rc4l] Only an answer from out here shows that players get through, since a host can always reach itself.
+  const quiet = (await Promise.all([...now].map(async ([id, { record: { page: { connect } } }]) => [id, connect, await askServer(connect)]))).filter(([, , answer]) => !answer);
+  if (quiet.length) {
+    say('\nNo answer from:');
+    for (const [id, connect] of quiet) row(id, connect);
+    say('Players may not be able to join, so check that the ports the README lists are open. If the hosting machine is on your own network, your router may only be hiding it from you.');
+  }
   if (failed) say(`\n${failed} didn't start. Its log is above, and nothing after it was changed.`);
   return !failed;
 }

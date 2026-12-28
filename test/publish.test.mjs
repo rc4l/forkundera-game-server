@@ -39,6 +39,7 @@ function outside() {
   return {
     say: (text = '') => { world.said += `${text}\n`; },
     ask: async () => { world.asked++; return world.answer; },
+    askServer: async (at) => (world.closed === at ? null : Buffer.from('hello')),
     releases: {
       checkServer: async (release) => { if (release === 'v0') throw new Mistake('v0 has no server'); },
       imageOf: (r) => `img:${r}`,
@@ -326,6 +327,15 @@ test('a server registry in the file is used, and without one it’s left to the 
     await publish();
     assert.deepEqual(asked(), want);
   }
+});
+
+test('a server that can’t be reached from here is named, even when nothing changed', async () => {
+  servers('ssh_login: a\nrelease: v1\nexperiences:\n  ctf:\n  one:\n');
+  assert.ok(await publish());
+  assert.doesNotMatch(world.said, /No answer/);
+  world.closed = '203.0.113.5:10667';
+  assert.ok(await publish(), 'it only warns');
+  assert.match(world.said, /one {3}no change\n[^]*\n\nNo answer from:\n {2}one {3}203\.0\.113\.5:10667\nPlayers may not be able to join, so check that the ports the README lists are open\./);
 });
 
 test('stop stops the servers until the next run, and restart restarts them', async () => {
