@@ -4,7 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { choose, isPaidGame, levelsIn, playsOwnLevels, readList } from '../publish/experience.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { choose, isPaidGame, levelsIn, playsOwnLevels, readList, readOwn } from '../publish/experience.mjs';
 import { readZip } from '../publish/zip.mjs';
 import { wad, zip } from './helpers.mjs';
 
@@ -21,11 +24,14 @@ test('an experience is its shared files then the way of playing asked for, or it
   assert.throws(() => choose('mine/fast', { iwad: 'doom2.wad' }), /mine only has one way to play/);
   assert.throws(() => choose('mine', { files: [{ name: '../x.wad' }] }), /Rename/);
   assert.throws(() => choose('mine', { files: [{ name: 'my map.wad' }] }), /Rename "my map.wad"/);
+  assert.throws(() => choose('mine', { files: [{}] }), /Rename/);
+  assert.equal(choose('mine', {}).iwad, '');
 });
 
 test('levels are found in WADs and in pk3s', () => {
   assert.deepEqual(levelsIn(wad(['MAP01', 'THINGS', 'LINEDEFS', 'MAP02', 'TEXTMAP', 'ENDMAP'])), ['MAP01', 'MAP02']);
   assert.deepEqual(levelsIn(zip({ 'maps/dm1.wad': wad([]), 'inner.wad': wad(['E1M1', 'THINGS']), 'readme.txt': Buffer.from('hi') })), ['DM1', 'E1M1']);
+  assert.deepEqual(levelsIn(zip({ 'broken.wad': Buffer.from('nope') })), []);
   assert.equal(levelsIn(Buffer.from('7z\xbc\xaf')), null);
 });
 
@@ -54,5 +60,17 @@ test('a game people have to buy is caught by its name, by its contents under ano
 
 test('a zip gives back its files', () => {
   assert.deepEqual(readZip(zip({ 'a.txt': Buffer.from('one'), 'b/c.txt': Buffer.from('two') })).map((f) => [f.name, f.read().toString()]), [['a.txt', 'one'], ['b/c.txt', 'two']]);
+  assert.deepEqual(readZip(Buffer.concat([zip({ 'folder/': Buffer.alloc(0), 'a.txt': Buffer.from('one') }, 0), Buffer.from('a note')])).map((f) => [f.name, f.read().toString()]), [['a.txt', 'one']], 'one with a folder, a file put in as it is, and a note at its end');
+  assert.throws(() => readZip(zip({ 'a.txt': Buffer.from('one') }, 14))[0].read(), /a\.txt is packed in a way this can't read/);
   assert.throws(() => readZip(Buffer.from('nope')), /not a zip file/);
+});
+
+test('a mistake in a person’s own addon.json is said, whatever it was saved with', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-own-')), dir = path.join(root, 'experiences/mine');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'addon.json'), '\uFEFF{"name":"Mine"}');
+  assert.equal(readOwn(root, 'mine').addon.name, 'Mine');
+  fs.writeFileSync(path.join(dir, 'addon.json'), '{"name":');
+  assert.throws(() => readOwn(root, 'mine'), /experiences\/mine\/addon\.json has a mistake in it/);
+  fs.rmSync(root, { recursive: true });
 });

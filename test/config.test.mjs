@@ -43,6 +43,7 @@ test('a mistake names its line and what to do about it', () => {
   says('servr: fua', /line 1: "servr" isn't a setting for the whole file\. You can use server, site, release\./);
   says('server: -oProxyCommand=x', /line 1: "server" should be what you type after "ssh"/);
   says('server: a\nserver: b', /line 2: "server" is here twice/);
+  says('experiences: classicctf', /line 1: Put each experience on a line of its own/);
   says('experiences:\n  - classicctf', /line 2: Leave out the dash: classicctf:/);
   says('experiences:\n  classicctf', /line 2: Put a colon after it: classicctf:/);
   says('experiences:\n\tclassicctf:', /line 2: Use spaces/);

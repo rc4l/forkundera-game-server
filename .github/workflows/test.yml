@@ -19,7 +19,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test "test/*.test.mjs"
+      # [rc4l] Every script outside test/ has to be fully covered, new ones too (test/every-file.test.mjs).
+      - run: >-
+          node --test --experimental-test-coverage --test-coverage-exclude="test/**"
+          --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100
+          "test/*.test.mjs"
 
   # [rc4l] The registry's name leads back to the runner, so the server started here is never announced to the real one.
   docker:

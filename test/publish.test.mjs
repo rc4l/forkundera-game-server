@@ -3,14 +3,16 @@
 
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { main, pageData } from '../publish.mjs';
+import { main, pageData, start } from '../publish.mjs';
 import { Mistake } from '../publish/config.mjs';
-import { md5, readList } from '../publish/experience.mjs';
-import { wad } from './helpers.mjs';
+import { MAX_WAD, md5, readList } from '../publish/experience.mjs';
+import { onScreen, wad } from './helpers.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const INDEX = '<!doctype html><html><head><title>ForkUnderA</title></head><body><script src="fua.js"></script></body></html>';
@@ -38,7 +40,7 @@ function outside() {
       getPage: async (release, dir) => { if (release === 'v0') throw new Mistake('v0 is too old'); fs.mkdirSync(path.join(dir, 'data'), { recursive: true }); fs.writeFileSync(path.join(dir, 'index.html'), INDEX); fs.writeFileSync(path.join(dir, 'data/freedoom2.wad.gz'), ''); },
       getLists: async () => ({ free: readList('freedoom2.wad | - | a\nmegagame.wad | - | b'), paid: readList('doom2.wad | - | c'), mirrors: ['https://mirror'] }),
       getBuiltIn: async (release, id) => (/^(mine|nope)$/.test(id) ? null : { name: 'Classic CTF', iwad: id === 'mega' ? 'megagame.wad' : 'doom2.wad', map: '', cfg: 'server.cfg', files: id === 'stock' ? [] : [{ name: 'CTF.wad', md5: md5(LEVEL) }], config: '' }),
-      download: async () => (world.lost ? null : LEVEL),
+      download: async (f, mirrors) => { world.mirrors = mirrors; return world.lost ? null : LEVEL; },
     },
     cloudflare: {
       Cloudflare: class {
@@ -61,6 +63,8 @@ function outside() {
       async change({ starts, stops }, { onStep, onNote }) {
         const h = world.hosts[this.name];
         for (const s of starts) {
+          if (world.silent) { onNote('it went quiet'); return; }
+          onStep('starting', s.id, '');
           if (world.breaks === s.id) { onNote('it broke'); onStep(s.old ? 'kept' : 'failed', s.id, ''); return; }
           h.records = [...h.records.filter((r) => r.id !== s.id), { instance: s.instance, ...JSON.parse(JSON.stringify(s.record)), loaded: world.loads }];
           onStep('running', s.id, world.loads);
@@ -70,7 +74,7 @@ function outside() {
     },
   };
 }
-const publish = async () => { world.said = ''; world.deploys = []; world.asked = 0; return main(root, outside()); };
+const publish = async (more) => { world.said = ''; world.deploys = []; world.asked = 0; return main(root, { ...outside(), ...more }); };
 
 test('the first run makes the files and stops', async () => {
   assert.ok(await publish());
@@ -184,6 +188,100 @@ test('what can’t go online is refused before anything is touched', async () =>
   await refuses(/mine\.wad is a game people have to buy/);
   write('experiences/mine/wads/mine.wad', LEVEL);
   await refuses(/needs a server\.cfg/);
+  write('experiences/mine/addon.json', '{"files":[]}');
+  await refuses(/mine: addon\.json needs an "iwad", like "doom2\.wad"/);
+  write('experiences/mine/addon.json', '{"iwad":"doom2.wad","files":[{"name":"mine.wad"}]}');
+  fs.truncateSync(path.join(root, 'experiences/mine/wads/mine.wad'), MAX_WAD + 1);
+  await refuses(/mine: mine\.wad is over 315 MB/);
+  write('.env', 'SSH_KEY_FILE=nowhere.key');
+  await refuses(/\.env: There's no key file at nowhere\.key/);
+});
+
+test('two different WADs can’t have one name', async () => {
+  servers('server: a\nrelease: v1\nexperiences:\n  mine:\n  yours:\n');
+  for (const [id, data] of [['mine', LEVEL], ['yours', wad(['MAP02', 'THINGS'])]]) {
+    write(`experiences/${id}/addon.json`, '{"iwad":"doom2.wad","files":[{"name":"map.wad"}]}');
+    write(`experiences/${id}/server.cfg`, '');
+    write(`experiences/${id}/wads/map.wad`, data);
+  }
+  await assert.rejects(publish(), /yours and mine each have a different map\.wad\. Rename one of them/);
+});
+
+test('one of the person’s own can have several ways to play, and no WADs', async () => {
+  servers('server: a\nrelease: v1\nexperiences:\n  mine:\n');
+  write('.env', `SSH_KEY_FILE=${path.join(root, '.env').replaceAll('\\', '/')}`);
+  write('experiences/mine/addon.json', '{"iwad":"doom2.wad","variants":[{"id":"plain"},{"id":"big","files":[{"name":"big.wad"}]}]}');
+  write('experiences/mine/server.cfg', '');
+  assert.ok(await publish());
+  assert.deepEqual(pages(world.deploys[0]).mine.files, []);
+});
+
+test('a host in the file has to answer and have an address', async () => {
+  servers('server: a\nrelease: v1\nexperiences:\n  one:\n');
+  world.hosts.a = { machine: 'a', records: [], down: true };
+  await assert.rejects(publish(), /no answer/);
+  world.hosts.a = { machine: 'a', records: [], ip: '' };
+  await assert.rejects(publish(), /Couldn't find a's address on the internet/);
+});
+
+test('a host that stops talking is an error, with what it said last', async () => {
+  servers('server: a\nrelease: v1\nexperiences:\n  one:\n');
+  world.silent = true;
+  await assert.rejects(publish(), /Couldn't change a\.\nit went quiet/);
+});
+
+test('a WAD already online is not sent again, and a different one there is not written over', async () => {
+  servers('server: a\nrelease: v1\nexperiences:\n  ctf:\n');
+  world.online['ctf.wad'] = 'something else';
+  await assert.rejects(publish(), /CTF\.wad has changed/);
+  world.online['ctf.wad'] = md5(LEVEL);
+  fs.rmSync(path.join(root, '.publish/state.json'));
+  assert.ok(await publish());
+  assert.doesNotMatch(world.said, /Uploading/);
+  fs.rmSync(path.join(root, '.publish/wads'), { recursive: true });
+  assert.ok(await publish());
+  assert.deepEqual(world.mirrors, ['https://links.me.workers.dev/wads', 'https://mirror'], 'our own copy is asked for first');
+});
+
+test('new settings keep the release, and a release nothing uses is cleared away', async () => {
+  servers('server: a\nrelease: v1\nexperiences:\n  one:\n');
+  await publish();
+  servers('server: a\nrelease: v1\nexperiences:\n  one:\n    players: 16\n');
+  await publish();
+  assert.match(world.said, /one {3}settings changed/);
+  servers('server: a\nrelease: v2\nexperiences:\n  one:\n');
+  await publish();
+  await publish();
+  assert.deepEqual(fs.readdirSync(path.join(root, '.publish/site/page')), ['v2']);
+});
+
+test('without a stand-in it talks to the person at the terminal', async (t) => {
+  const printed = [];
+  t.mock.method(console, 'log', (text) => printed.push(text));
+  assert.ok(await main(root));
+  assert.match(printed[0], /^Made servers\.yaml and \.env/);
+  servers('server: a\nrelease: v1\nexperiences:\n  one:\n');
+  t.mock.getter(process, 'stdin', () => Readable.from(['n\n']));
+  const shown = onScreen(t);
+  await publish({ ask: undefined });
+  t.mock.restoreAll();
+  assert.deepEqual(shown, ['Go ahead? (y/n) ']);
+  assert.match(world.said, /Nothing was changed/);
+});
+
+test('it runs when it is the script that was started, and says so when it fails', async (t) => {
+  const script = path.join(REPO, 'publish.mjs'), ran = [], printed = [], before = process.exitCode;
+  const starts = async (file, ends) => { process.exitCode = undefined; await start(file, async (dir) => { ran.push(dir); return ends(); }); const { exitCode } = process; process.exitCode = before; return exitCode; };
+  t.mock.method(console, 'error', (text) => printed.push(text));
+  assert.deepEqual([await starts(undefined, () => true), await starts('other.mjs', () => true), ran], [undefined, undefined, []]);
+  assert.equal(await starts(script, () => true), undefined);
+  assert.equal(await starts(script, () => false), 1);
+  assert.equal(await starts(script, () => { throw new Mistake('Fill in "server"'); }), 1);
+  assert.deepEqual([ran.length, path.relative(ran[0], REPO), printed], [3, '', ['\nFill in "server"']]);
+
+  for (const f of ['publish.mjs', 'publish']) fs.cpSync(path.join(REPO, f), path.join(root, f), { recursive: true });
+  const { status, stdout } = spawnSync(process.execPath, ['publish.mjs'], { cwd: root, encoding: 'utf8' });
+  assert.deepEqual([status, stdout], [0, 'Made servers.yaml and .env. Fill in servers.yaml, then run this again.\n']);
 });
 
 test('a changed WAD needs a new name once the old one is online', async () => {
