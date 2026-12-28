@@ -77,34 +77,34 @@
 
 The `examples` folder has ones to copy for [one server](examples/one-server.yaml), [several servers](examples/several-servers.yaml), [several hosting machines](examples/several-hosting-machines.yaml), [web play](examples/web.yaml), [variants](examples/variants.yaml), [names](examples/names.yaml) and [different releases](examples/different-releases.yaml).
 
-| Name | What it does | Examples |
-|---|---|---|
-| `ssh_login` | The hosting machine to run on. Typically formatted as `username@ipaddress`. | `root@203.0.113.5`, `ubuntu@203.0.113.5` |
-| `site` | The web address of your domain [registered on Cloudflare](https://developers.cloudflare.com/registrar/get-started/register-domain/). Leave blank if you don't want to deploy a web build. | `fua.cantstopscrolling.net`, `games.example.com` |
-| `release` | The version of ForkUnderA to run from the [releases page](https://github.com/rc4l/ForkUnderA/releases). | `v0.3.4`, `v0.3.2.LINKS.0` |
-| `rcon_password` | Lets you control your game servers from inside the game, letters and numbers only. | `rocket42`, `MyPassword123` |
-| `broadcast_name_prefix` | Optional. Goes before the name of every game server, like `[My Clan] Duel 40`. | `[My Clan]`, `US East:` |
-| `broadcast_name_suffix` | Optional. Goes after the name of every game server, like `Duel 40 (US East)`. | `(US East)`, `- Fridays` |
-| `experiences` | What to host, and each can define its own `ssh_login`, `release` or `port` if it needs one. | `classicctf`, `duel40`, `rocketjump/space` |
-| `port` | The port this game server occupies. If left empty, a port will be auto assigned, ordered from top to bottom starting with `10666`. | `10666`, `10700` |
+| Name | What it does | Required? | Examples |
+|---|---|---|---|
+| `ssh_login` | The hosting machine to run on. | Yes | `root@203.0.113.5`, `ubuntu@203.0.113.5` |
+| `site` | The web address of your domain [registered on Cloudflare](https://developers.cloudflare.com/registrar/get-started/register-domain/). | No | `fua.cantstopscrolling.net`, `games.example.com` |
+| `release` | The version of ForkUnderA to run from the [releases page](https://github.com/rc4l/ForkUnderA/releases). | Yes | `v0.3.4`, `v0.3.2.LINKS.0` |
+| `rcon_password` | Lets you control your game servers from inside the game, letters and numbers only. | No | `rocket42`, `MyPassword123` |
+| `broadcast_name_prefix` | Goes before the name of every game server, like `[My Clan] Duel 40`. | No | `[My Clan]`, `US East:` |
+| `broadcast_name_suffix` | Goes after the name of every game server, like `Duel 40 (US East)`. | No | `(US East)`, `- Fridays` |
+| `experiences` | What to host, and each can define its own `ssh_login`, `release` or `port` if it needs one. | Yes | `classicctf`, `duel40`, `rocketjump/space` |
+| `port` | The port this game server occupies. | No | `10666`, `10700` |
 
 ### `.env`
 
-| Name | What it does | Examples |
-|---|---|---|
-| `CLOUDFLARE_API_TOKEN` | Signs in to Cloudflare for you, instead of in your browser. | `your-cloudflare-token` |
-| `SSH_KEY_FILE` | Where your `ssh` key file is, if `ssh` needs to be told. | `~/.ssh/id_ed25519`, `C:/Users/you/.ssh/id_ed25519` |
+| Name | What it does | Required? | Examples |
+|---|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Signs in to Cloudflare for you, instead of in your browser. | No | `your-cloudflare-token` |
+| `SSH_KEY_FILE` | Where your `ssh` key file is, if `ssh` needs to be told. | No | `~/.ssh/id_ed25519`, `C:/Users/you/.ssh/id_ed25519` |
 
 ### `experiences/*/addon.json`
 
-| Name | What it does | Examples |
-|---|---|---|
-| `name` | The broadcasted name of this game server. | `"Capture the Flag"`, `"My Game"` |
-| `iwad` | The preferred iwad. | `"doom2.wad"`, `"freedoom2.wad"` |
-| `files` | The mods to load, in order, each with its `md5` if the file isn't in your `wads` folder. | `{ "name": "mygame.wad" }`, `{ "name": "ctfcap2d.pk3", "md5": "6d4060146f9e8b7db4b620ab5bf565c7" }` |
-| `map` | The level to start on, if you don't want `server.cfg` to pick it. | `"MAP01"`, `"START"`, `"AOW02"`, `"GVH11"` |
-| `variants` | Other ways to play it, each with its own `id`, `name`, `cfg` and `files`, hosted as `mygame/hard`. | `{ "id": "hard", "name": "Hard Mode", "cfg": "hard.cfg" }` |
-| `summary`, `kind`, `gamemode` and the rest | Only used by the in-engine menu, so you can leave them out. | `"pvp"`, `"ctf"` |
+| Name | What it does | Required? | Examples |
+|---|---|---|---|
+| `name` | The broadcasted name of this game server. | No | `"Capture the Flag"`, `"My Game"` |
+| `iwad` | The preferred iwad. | Yes | `"doom2.wad"`, `"freedoom2.wad"` |
+| `files` | The mods to load, in order, each with its `md5` if the file isn't in your `wads` folder. | No | `{ "name": "mygame.wad" }`, `{ "name": "ctfcap2d.pk3", "md5": "6d4060146f9e8b7db4b620ab5bf565c7" }` |
+| `map` | The level to start on, if you don't want `server.cfg` to pick it. | No | `"MAP01"`, `"START"`, `"AOW02"`, `"GVH11"` |
+| `variants` | Other ways to play it, each with its own `id`, `name`, `cfg` and `files`, hosted as `mygame/hard`. | No | `{ "id": "hard", "name": "Hard Mode", "cfg": "hard.cfg" }` |
+| `summary`, `kind`, `gamemode` and the rest | Only used by the in-engine menu. | No | `"pvp"`, `"ctf"` |
 
 ### `experiences/*/*.cfg`
 
