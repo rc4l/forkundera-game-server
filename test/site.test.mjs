@@ -27,7 +27,7 @@ test('the Worker sends WADs by any case of their name and page files kept gzippe
   const stored = { size: 3, checksums: { md5: Uint8Array.of(0, 255).buffer } };
   const env = {
     WADS: { head: async (n) => (n === 'my+map.wad' ? stored : null), get: async (n) => (n === 'my+map.wad' ? { ...stored, body: Readable.toWeb(Readable.from([Buffer.from('wad')])) } : null) },
-    ASSETS: { fetch: async (r) => new Response(new URL(r.url).pathname === '/page/v1/data/big.wad.gz' ? 'packed' : null, { status: new URL(r.url).pathname === '/page/v1/data/big.wad.gz' ? 200 : 404 }) },
+    ASSETS: { fetch: async (r) => { const has = ['/page/v1/data/big.wad.gz', '/page/v1/engine.wasm.gz'].includes(new URL(r.url).pathname); return new Response(has ? 'packed' : null, { status: has ? 200 : 404 }); } },
   };
   const ask = (path, method = 'GET') => worker.fetch(new Request(`https://x${path}`, { method }), env);
   const head = await ask('/wads/My%2BMap.WAD', 'HEAD');
@@ -36,7 +36,8 @@ test('the Worker sends WADs by any case of their name and page files kept gzippe
   const none = await ask('/wads/none.wad');
   assert.deepEqual([none.status, none.headers.get('x-forkundera')], [404, 'wads']);
   const big = await ask('/page/v1/data/big.wad');
-  assert.deepEqual([big.status, big.headers.get('content-encoding')], [200, 'gzip']);
+  assert.deepEqual([big.status, big.headers.get('content-encoding'), big.headers.get('content-type')], [200, 'gzip', 'application/octet-stream']);
+  assert.equal((await ask('/page/v1/engine.wasm')).headers.get('content-type'), 'application/wasm');
   assert.equal((await ask('/page/v1/none.js')).status, 404);
   assert.equal((await ask('/play/none')).status, 404);
 });
