@@ -28,3 +28,8 @@ release: v0.3.4
 experiences:
   classicctf:
   # mygame:
+
+  # One can have its own settings, like a
+  # different release from the rest:
+  # rocketjump:
+  #   release: v0.3.2.LINKS.0
