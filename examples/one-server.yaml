@@ -1,0 +1,6 @@
+# One game server.
+ssh_login: root@203.0.113.5
+release: v0.3.4
+
+experiences:
+  classicctf:

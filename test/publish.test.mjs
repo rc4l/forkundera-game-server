@@ -303,6 +303,22 @@ test('it runs when it is the script that was started, and says so when it fails'
   assert.deepEqual([status, stdout], [0, 'Made servers.yaml and .env. Fill in servers.yaml, then run this again.\n']);
 });
 
+test('a prefix and suffix go on every server’s name, and changing one restarts them', async () => {
+  const top = 'ssh_login: a\nrelease: v1\n', list = 'experiences:\n  ctf:\n  one:\n', names = () => world.started.splice(0).map(([id, name]) => [id, name]);
+  write('experiences/one/server.cfg', 'sv_hostname "Fridays"\n');
+  servers(top + list);
+  await publish();
+  assert.deepEqual(names(), [['ctf', 'Classic CTF'], ['one', '']]);
+  servers(`${top}broadcast_name_prefix: [My Clan]\nbroadcast_name_suffix: (US East)\n${list}`);
+  await publish();
+  assert.deepEqual(names(), [['ctf', '[My Clan] Classic CTF (US East)'], ['one', '[My Clan] Fridays (US East)']]);
+  await publish();
+  assert.deepEqual(names(), []);
+  servers(`${top}broadcast_name_prefix:\nbroadcast_name_suffix:\n${list}`);
+  await publish();
+  assert.deepEqual(names(), [['ctf', 'Classic CTF'], ['one', '']]);
+});
+
 test('stop stops the servers until the next run, and restart restarts them', async () => {
   servers('ssh_login: a\nrelease: v1\nexperiences:\n  ctf:\n  one:\n    ssh_login: b\n  two:\n    port: 10700\n');
   assert.ok(await publish({ command: 'stop' }));

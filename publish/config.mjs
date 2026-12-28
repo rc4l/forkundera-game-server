@@ -15,9 +15,11 @@ const RULES = {
   site: [/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'a website address, like games.example.com'],
   release: [/^v[0-9][A-Za-z0-9._-]*$/, 'the name of a release, like v0.3.4'],
   rcon_password: [/^[A-Za-z0-9]+$/, 'only letters and numbers'],
+  broadcast_name_prefix: [/^[^"\\$\x00-\x1f+-][^"\\$\x00-\x1f]*$/, 'text like [My Clan], without ", \\ or $, that doesn’t start with + or -'],
+  broadcast_name_suffix: [/^[^"\\$\x00-\x1f]+$/, 'text like (US East), without ", \\ or $'],
   port: [/^[1-9][0-9]{3,4}$/, 'a number from 1024 to 55535'],
 };
-const TOP = ['ssh_login', 'site', 'release', 'rcon_password'];
+const TOP = ['ssh_login', 'site', 'release', 'rcon_password', 'broadcast_name_prefix', 'broadcast_name_suffix'];
 const PER_EXPERIENCE = ['ssh_login', 'release', 'port'];
 
 export class Mistake extends Error {}
@@ -30,7 +32,7 @@ function valueOf(text) {
 
 // [rc4l] Node has no YAML reader, so this takes the part of YAML the template uses: "key: value" lines, with experiences and their settings indented under them.
 export function parseServers(text) {
-  const out = { ssh_login: '', site: '', release: '', rcon_password: '', experiences: [] };
+  const out = { ssh_login: '', site: '', release: '', rcon_password: '', broadcast_name_prefix: '', broadcast_name_suffix: '', experiences: [] };
   const seen = new Set();
   let inList = false, idIndent = 0, current = null;
   text.replace(/^\uFEFF/, '').split(/\r?\n/).forEach((raw, i) => {
@@ -45,7 +47,7 @@ export function parseServers(text) {
 
     const setting = (target, allowed, where) => {
       if (!allowed.includes(key)) wrong(`"${key}" isn't a setting ${where}. You can use ${allowed.join(', ')}.`);
-      const clean = key === 'site' ? value.toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '') : value;
+      const clean = key === 'site' ? value.toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '') : value.trim();
       if (clean && !RULES[key][0].test(clean)) wrong(`"${key}" should be ${RULES[key][1]}.`);
       if (key === 'port' && clean && (clean < 1024 || clean > 55535)) wrong(`"port" should be ${RULES.port[1]}.`);
       target[key] = clean;

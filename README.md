@@ -75,12 +75,16 @@
 
 ### `servers.yaml`
 
+The `examples` folder has ones to copy for [one server](examples/one-server.yaml), [several servers](examples/several-servers.yaml), [several hosting machines](examples/several-hosting-machines.yaml), [web play](examples/web.yaml), [variants](examples/variants.yaml), [names](examples/names.yaml) and [different releases](examples/different-releases.yaml).
+
 | Name | What it does | Examples |
 |---|---|---|
 | `ssh_login` | The hosting machine to run on. Typically formatted as `username@ipaddress`. | `root@203.0.113.5`, `ubuntu@203.0.113.5` |
 | `site` | The web address of your domain [registered on Cloudflare](https://developers.cloudflare.com/registrar/get-started/register-domain/). Leave blank if you don't want to deploy a web build. | `fua.cantstopscrolling.net`, `games.example.com` |
 | `release` | The version of ForkUnderA to run from the [releases page](https://github.com/rc4l/ForkUnderA/releases). | `v0.3.4`, `v0.3.2.LINKS.0` |
 | `rcon_password` | Lets you control your game servers from inside the game, letters and numbers only. | `rocket42`, `MyPassword123` |
+| `broadcast_name_prefix` | Optional. Goes before the name of every game server, like `[My Clan] Duel 40`. | `[My Clan]`, `US East:` |
+| `broadcast_name_suffix` | Optional. Goes after the name of every game server, like `Duel 40 (US East)`. | `(US East)`, `- Fridays` |
 | `experiences` | What to host, and each can define its own `ssh_login`, `release` or `port` if it needs one. | `classicctf`, `duel40`, `rocketjump/space` |
 | `port` | The port this game server occupies. If left empty, a port will be auto assigned, ordered from top to bottom starting with `10666`. | `10666`, `10700` |
 

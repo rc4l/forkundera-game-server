@@ -1,0 +1,10 @@
+# Several game servers on one hosting machine.
+# Ports are picked from 10666 up, unless you say.
+ssh_login: root@203.0.113.5
+release: v0.3.4
+
+experiences:
+  classicctf:
+  superdemon:
+  duel40:
+    port: 10700

@@ -51,8 +51,12 @@ export function choose(id, addon) {
   return { name: variant?.name || addon.name || entry, iwad: (addon.iwad || '').toLowerCase(), map: variant?.map || addon.map || '', cfg: variant?.cfg || 'server.cfg', files };
 }
 
-// [rc4l] What the server list calls it: the experience's own name, or '' when its server.cfg already says, without what a server's settings can't hold.
-export const listName = (name, config) => (/^\s*(?:set\s+)?sv_hostname\b/im.test(config) ? '' : name.replace(/["\\$\x00-\x1f]/g, '').replace(/^[\s+-]+/, ''));
+// [rc4l] What the server list calls it: the name its server.cfg gives, or the experience's own, with the prefix and suffix around it. It's '' when server.cfg already says it all, and leaves out colors and anything else a server's settings can't hold.
+export function listName(name, config, prefix = '', suffix = '') {
+  const own = [...config.matchAll(/^\s*(?:set\s+)?sv_hostname\b[ \t]*(?:"([^"\r\n]*)"|([^\s"]*))/gim)].at(-1);
+  if (own && !prefix && !suffix) return '';
+  return [prefix, own?.[1] || own?.[2] || name, suffix].filter(Boolean).join(' ').replace(/\\c(\[[^\]]*\]|.)/gi, '').replace(/["\\$\x00-\x1f]/g, '').replace(/^[\s+-]+/, '');
+}
 
 export const md5 = (data) => crypto.createHash('md5').update(data).digest('hex');
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');

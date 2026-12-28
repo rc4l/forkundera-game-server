@@ -172,10 +172,11 @@ export async function main(root, { command = '', names = [], say = (text = '') =
     const sums = new Map(files.map((f) => [f.name, f.sum]));
     const fill = (list) => list?.map((f) => (sums.has(f.name) ? { ...f, md5: sums.get(f.name) } : f));
     const sends = { 'addon.json': JSON.stringify({ ...addon, files: fill(addon.files), variants: addon.variants?.map((v) => ({ ...v, files: fill(v.files) })) }), ...configs };
+    const around = [file.broadcast_name_prefix, file.broadcast_name_suffix], name = listName(x.name, config, ...around);
     wanted.push({
-      ...e, sends, name: listName(x.name, config), iwad: x.iwad, game,
+      ...e, sends, name, iwad: x.iwad, game,
       page: address && { name: x.name, iwad: x.iwad, ownLevels: playsOwnLevels({ map: x.map, config, files: files.map((f) => f.data) }), files: files.map((f) => ({ name: f.name, url: `/wads/${f.name.toLowerCase()}`, size: f.data.length })) },
-      mark: fingerprint([x, sends, ...(game ? [md5(game.data)] : [])], file.rcon_password),
+      mark: fingerprint([x, sends, ...(game ? [md5(game.data)] : []), ...(around.some(Boolean) ? [name] : [])], file.rcon_password),
     });
   }
 

@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import { imageOf } from '../publish/release.mjs';
-import { md5 } from '../publish/experience.mjs';
+import { listName, md5 } from '../publish/experience.mjs';
 import { Here, publishTo, wad, want } from './helpers.mjs';
 
 const RELEASE = 'v0.3.2.CROSSPLAY.2', DIR = '/opt/fua-docker-test', BOX = 'fua-mine-10666';
@@ -41,8 +41,9 @@ try {
 
   // [rc4l] The image's own Freedoom stands in for a doom2.wad somebody owns.
   const data = execFileSync('docker', ['run', '--rm', '--entrypoint', 'sh', imageOf(RELEASE), '-c', 'cat /opt/forkundera/iwads/freedoom2.wad 2>/dev/null || cat /opt/forkundera/freedoom2.wad'], { maxBuffer: 2 ** 27 });
-  const owned = await publish([{ ...good, mark: 'owned', game: { name: 'doom2.wad', data } }]);
+  const owned = await publish([{ ...good, mark: 'owned', name: listName('Mine', good.sends['server.cfg'], '[My Clan]', '(US East)'), game: { name: 'doom2.wad', data } }]);
   assert.deepEqual(owned.happened, ['running mine doom2.wad'], owned.notes);
+  assert.match(execFileSync('sh', ['-c', `docker logs ${BOX} 2>&1`], { encoding: 'utf8' }), /\+sv_hostname \[My Clan\] Docker test \(US East\)/);
   assert.match(docker('run', '--rm', '-v', 'forkundera-wads:/data', '--entrypoint', 'stat', imageOf(RELEASE), '-c', '%U %s', '/data/wads', '/data/wads/doom2.wad'), new RegExp(`^fua \\d+\nfua ${data.length}$`));
 
   const host = new Here(DIR, false), change = async (work) => { const said = []; await host.change({ starts: [], stops: [], rconPassword: '', ...work }, { onStep: (what) => said.push(what), onNote: () => {} }); return said; };

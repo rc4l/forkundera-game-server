@@ -40,10 +40,12 @@ experiences:
 test('a mistake names its line and what to do about it', () => {
   const says = (text, want) => assert.throws(() => settle(parseServers(text)), (e) => { assert.match(e.message, want); return true; });
   says('ssh_login fua', /line 1: This should look like "key: value"/);
-  says('server: fua', /line 1: "server" isn't a setting for the whole file\. You can use ssh_login, site, release, rcon_password\./);
+  says('server: fua', /line 1: "server" isn't a setting for the whole file\. You can use ssh_login, site, release, rcon_password, broadcast_name_prefix, broadcast_name_suffix\./);
   says('ssh_login: -oProxyCommand=x', /line 1: "ssh_login" should be what you type after "ssh"/);
   says('ssh_login: a\nssh_login: b', /line 2: "ssh_login" is here twice/);
   says('rcon_password: "a b"', /line 1: "rcon_password" should be only letters and numbers/);
+  says('broadcast_name_prefix: -=FUA=-', /line 1: "broadcast_name_prefix" should be text like \[My Clan\], without ", \\ or \$, that doesn’t start with \+ or -/);
+  says('broadcast_name_suffix: $5', /line 1: "broadcast_name_suffix" should be text like \(US East\), without/);
   says('experiences: classicctf', /line 1: Put each experience on a line of its own/);
   says('experiences:\n  - classicctf', /line 2: Leave out the dash: classicctf:/);
   says('experiences:\n  classicctf', /line 2: Put a colon after it: classicctf:/);
@@ -60,6 +62,11 @@ test('a mistake names its line and what to do about it', () => {
   says('release: v1\nexperiences:\n  a:', /Fill in "ssh_login"/);
   says('ssh_login: fua\nexperiences:\n  a:', /Fill in "release"/);
   says('ssh_login: fua\nrelease: v1\nexperiences:\n  a:\n    port: 10700\n  b:\n    port: 10700', /line 6: b and a can't share port 10700/);
+});
+
+test('the text around every name is read as it’s written, quoted or not', () => {
+  const { broadcast_name_prefix: before, broadcast_name_suffix: after } = parseServers('broadcast_name_prefix: [My Clan] # mine\nbroadcast_name_suffix: " - #1 "');
+  assert.deepEqual([before, after], ['[My Clan]', '- #1']);
 });
 
 test('.env can be left blank, and what is in it is checked', () => {

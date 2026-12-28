@@ -1,0 +1,9 @@
+# Game servers on more than one hosting machine.
+# The one at the top is for any that don't say.
+ssh_login: root@203.0.113.5
+release: v0.3.4
+
+experiences:
+  classicctf:
+  duel40:
+    ssh_login: ubuntu@198.51.100.7
