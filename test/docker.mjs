@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 rc4l
 
-// [rc4l] The host's half with real docker and the real server image, as root on a machine to spare (.github/workflows/test.yml): an experience of one's own starts with its WAD fetched, is left alone, goes back when an update can't start, and is stopped.
+// [rc4l] The host's half with real docker and the real server image, as root on a machine to spare (.github/workflows/test.yml): an experience of one's own starts with its WAD fetched, is left alone, goes back when an update can't start, and is stopped. One's own IWAD is what it runs on once it's sent.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -38,6 +38,12 @@ try {
   assert.match(bad.notes, /no mirror had 'nowhere\.wad'/);
   assert.equal(docker('inspect', '-f', '{{.State.Running}}', BOX), 'true');
   assert.deepEqual((await publish([good])).plan, { mine: '' });
+
+  // [rc4l] The image's own Freedoom stands in for a doom2.wad somebody owns.
+  const data = execFileSync('docker', ['run', '--rm', '--entrypoint', 'sh', imageOf(RELEASE), '-c', 'cat /opt/forkundera/iwads/freedoom2.wad 2>/dev/null || cat /opt/forkundera/freedoom2.wad'], { maxBuffer: 2 ** 27 });
+  const owned = await publish([{ ...good, mark: 'owned', game: { name: 'doom2.wad', data } }]);
+  assert.deepEqual(owned.happened, ['running mine doom2.wad'], owned.notes);
+  assert.match(docker('run', '--rm', '-v', 'forkundera-wads:/data', '--entrypoint', 'stat', imageOf(RELEASE), '-c', '%U %s', '/data/wads', '/data/wads/doom2.wad'), new RegExp(`^fua \\d+\nfua ${data.length}$`));
 
   assert.deepEqual((await publish([])).happened, ['stopped mine']);
   assert.equal(docker('ps', '-aq', '--filter', `name=${BOX}`), '');

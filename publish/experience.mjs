@@ -31,6 +31,13 @@ export function readExperience(root, entry) {
   return { addon, configs, wads: path.join(dir, 'wads') };
 }
 
+// [rc4l] The person's own copy of the game an addon.json asks for, from the iwads folder. It only ever goes to their host, under the name its server looks for.
+export function ownGame(root, iwad) {
+  const dir = path.join(root, 'iwads');
+  const file = fs.existsSync(dir) && fs.readdirSync(dir).find((f) => f.toLowerCase() === iwad.toLowerCase());
+  return file ? { name: iwad, data: fs.readFileSync(path.join(dir, file)) } : null;
+}
+
 // [rc4l] The shared files then the variant's own, in the order the server's container loads them (scripts/game-server-entrypoint.sh in ForkUnderA).
 export function choose(id, addon) {
   const [entry, wanted] = id.split('/');

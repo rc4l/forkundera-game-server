@@ -68,6 +68,7 @@ function outside() {
         const h = world.hosts[this.name];
         for (const s of starts) {
           world.started.push([s.id, s.name, s.files, rconPassword]);
+          world.game = s.game;
           if (world.silent) { onNote('it went quiet'); return; }
           onStep('starting', s.id, '');
           if (world.breaks === s.id) { onNote('it broke'); onStep(s.old ? 'kept' : 'failed', s.id, ''); return; }
@@ -127,7 +128,7 @@ test('one that does not start keeps its old page, and so does every one after it
   at('v2');
   world.breaks = 'two';
   assert.equal(await publish(), false);
-  assert.match(world.said, /one {5}running\n {2}two {5}didn’t start, so it’s back as it was\n\nit broke/);
+  assert.match(world.said, /one {5}running on .*\n {2}two {5}didn’t start, so it’s back as it was\n\nit broke/);
   const shown = pages(world.deploys.at(-1));
   assert.deepEqual([shown.one.release, shown.two.release, shown.three.release], ['v2', 'v1', 'v1']);
   world.breaks = '';
@@ -313,6 +314,16 @@ test('one whose WAD no mirror has takes it from its folder', async () => {
   assert.equal(pages(world.deploys[0]).ctf.name, 'Classic CTF');
 });
 
+test('a WAD in the folder has to be the one addon.json asks for', async () => {
+  const other = wad(['MAP01', 'THINGS', 'OLD']);
+  write('experiences/ctf/wads/CTF.wad', other);
+  for (const site of ['', 'games.example.com']) {
+    servers(`ssh_login: a\nsite: ${site}\nrelease: v1\nexperiences:\n  ctf:\n`);
+    await assert.rejects(publish(), (e) => e.message === `ctf: The CTF.wad in experiences/ctf/wads isn't the one addon.json asks for. Replace it, or change its md5 in addon.json to ${md5(other)}.`);
+  }
+  assert.deepEqual([world.asked, world.started, world.online], [0, [], {}]);
+});
+
 test('a host whose address changed keeps its servers, and its links follow it', async () => {
   servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  one:\n');
   await publish();
@@ -349,6 +360,47 @@ test('without a site one’s own WADs have to be on a mirror', async () => {
   world.lost = false;
   assert.ok(await publish());
   assert.deepEqual([world.started, world.mirrors], [[['mine', '', '', '']], ['https://mirror']], 'server.cfg has the name');
+});
+
+test('without a site a missing WAD stops the run before anything is touched, and one a mirror has is only got once', async () => {
+  servers('ssh_login: a\nrelease: v1\nexperiences:\n  one:\n  ctf:\n');
+  world.lost = true;
+  await assert.rejects(publish(), /one: No mirror has CTF\.wad\. If you have it, put it in experiences\/one\/wads and fill in "site" in servers\.yaml\./);
+  assert.deepEqual([world.asked, world.started], [0, []]);
+  world.lost = false;
+  assert.ok(await publish());
+  assert.equal(world.said.match(/Getting CTF\.wad/g).length, 1);
+  assert.deepEqual(world.mirrors, ['https://mirror']);
+  world.lost = true;
+  assert.ok(await publish());
+  assert.doesNotMatch(world.said, /Getting/);
+});
+
+test('a server without its IWAD says what it runs on instead', async () => {
+  servers('ssh_login: a\nrelease: v1\nexperiences:\n  ctf:\n');
+  await publish();
+  assert.match(world.said, /ctf {3}running on freedoom2\.wad, because there’s no doom2\.wad in the iwads folder\n/);
+  servers('ssh_login: a\nrelease: v2\nexperiences:\n  ctf:\n');
+  world.loads = 'doom2.wad';
+  await publish();
+  assert.match(world.said, /ctf {3}running\n/);
+});
+
+test('one’s own IWAD goes to the host and never online, and a server started without it is started again', async () => {
+  servers('ssh_login: a\nsite: games.example.com\nrelease: v1\nexperiences:\n  ctf:\n');
+  await publish();
+  assert.equal(world.game, null);
+  write('iwads/DOOM2.WAD', 'IWAD of mine');
+  world.loads = 'doom2.wad';
+  await publish();
+  assert.match(world.said, /ctf {3}settings changed\n/);
+  assert.match(world.said, /ctf {3}running\n/);
+  assert.deepEqual([world.game.name, String(world.game.data)], ['doom2.wad', 'IWAD of mine']);
+  assert.deepEqual(Object.keys(world.online), ['ctf.wad']);
+  await publish();
+  assert.match(world.said, /ctf {3}no change\n/);
+  write('experiences/ctf/wads/Doom2.wad', 'IWAD of mine');
+  await assert.rejects(publish(), /ctf: doom2\.wad is an IWAD, so move it from experiences\/ctf\/wads to the iwads folder\./);
 });
 
 test('a site can come later, and one that did not start with it has no link yet', async () => {

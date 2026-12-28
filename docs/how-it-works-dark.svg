@@ -1,18 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 380" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" text-anchor="middle" role="img" aria-label="You send your files to a web host and start the game on a game server. Browser players click your link, get the game from the web host and play on your game server. Desktop players join your game server straight from the app.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 418" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" text-anchor="middle" role="img" aria-label="You send your files to a web host and tell your hosting machine what to host. The hosting machine runs your game server. Browser players click your link, get the game from the web host and play on your game server. Desktop players join your game server straight from the app.">
   <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#b993ff"/></marker></defs>
   <g fill="none" stroke="#b993ff" stroke-width="3.5">
     <path d="M107 119V87Q107 67 127 67H262" marker-end="url(#arrow)"/>
-    <path d="M107 261V293Q107 313 127 313H262" marker-end="url(#arrow)"/>
+    <path d="M107 261V293Q107 313 127 313H248" marker-end="url(#arrow)"/>
     <path d="M486 67H660" marker-end="url(#arrow)"/>
-    <path d="M773 140V170Q773 190 753 190H395Q375 190 375 210V240" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-    <path d="M488 313H660" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <path d="M773 140V170Q773 190 753 190H395Q375 190 375 210V226" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <path d="M502 313H660" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
   </g>
   <g font-size="23" font-weight="600" fill="#f3ebff">
     <text x="172" y="48">send your files</text>
-    <text x="172" y="348">start the game</text>
+    <text x="160" y="348">say what to host</text>
     <text x="574" y="50">sends the game</text>
     <text x="574" y="174">play</text>
-    <text x="574" y="297">play</text>
+    <text x="581" y="297">play</text>
   </g>
   <g>
     <rect x="2" y="125" width="210" height="130" rx="16" fill="#2b1a40" stroke="#7d4bb3" stroke-width="2"/>
@@ -26,6 +26,8 @@
     <text x="375" y="91" font-size="25" font-weight="700" fill="#fff">Web host</text>
     <text x="375" y="117" font-size="20" fill="#dcc8f5">holds your files</text>
   </g>
+  <rect x="256" y="234" width="238" height="182" rx="22" fill="#2b1a40" stroke="#7d4bb3" stroke-width="2"/>
+  <text x="375" y="405" font-size="22" font-weight="700" fill="#fff">Hosting machine</text>
   <g>
     <rect x="270" y="248" width="210" height="130" rx="16" fill="#5a1a96" stroke="#d9b3ff" stroke-width="2"/>
     <g transform="translate(347 260)" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="44" height="19" rx="4"/><rect x="6" y="28" width="44" height="19" rx="4"/><path d="M15 12.5H16M15 37.5H16M27 12.5H41M27 37.5H41"/></g>

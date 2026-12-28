@@ -22,6 +22,7 @@ rcon_password:
 # Copy one of those to make your own:
 #
 #   servers.yaml       this file
+#   iwads/             IWADs you own, like doom2.wad
 #   experiences/
 #     classicctf/      comes with this
 #     mygame/          your own

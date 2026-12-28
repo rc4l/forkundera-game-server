@@ -9,12 +9,13 @@ case "$1" in
 			up) rm -rf "${FAKE}/${name}"; mkdir -p "${FAKE}/${name}"; cp "${file}" "${FAKE}/${name}/compose"; date +%s%N > "${FAKE}/${name}/started" ;;
 			down) rm -rf "${FAKE}/${name}" ;;
 		esac ;;
-	run) echo 999 ;;
+	run) case "$*" in *"/data/wads"*) mkdir -p "${FAKE}.iwads"; cat > "${FAKE}.iwads/${*: -1}" ;; *) echo 999 ;; esac ;;
 	ps) ls "${FAKE}" ;;
 	inspect) name="${*: -1}"; [ -d "${FAKE}/${name}" ] && ! grep -q broken "${FAKE}/${name}/compose" && echo true || echo false ;;
 	logs)
 		name="${*: -1}"
 		if grep -q broken "${FAKE}/${name}/compose"; then echo "[fua-entry] ERROR: no good +sv_rconpassword hunter2 here"; else
-			echo "[fua-entry] exec:   /opt/forkundera/forkundera-server -host -iwad /opt/forkundera/iwads/freedoom2.wad -file x"; echo "UDP Initialized"
+			iwad=/opt/forkundera/iwads/freedoom2.wad; [ -f "${FAKE}.iwads/doom2.wad" ] && iwad=/data/wads/doom2.wad
+			echo "[fua-entry] exec:   /opt/forkundera/forkundera-server -host -iwad ${iwad} -file x"; echo "UDP Initialized"
 		fi ;;
 esac

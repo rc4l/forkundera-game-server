@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseServers, settle } from '../publish/config.mjs';
-import { choose, readExperience } from '../publish/experience.mjs';
+import { choose, ownGame, readExperience } from '../publish/experience.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const files = execFileSync('git', ['ls-files', 'experiences'], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n');
@@ -25,4 +25,10 @@ test('every experience that comes with this can be hosted, in each of its ways t
       for (const f of x.files) assert.match(f.md5, /^[0-9a-f]{32}$/, `${id}: ${f.name}`);
     }
   }
+});
+
+test('the only IWADs that come with this are free ones', () => {
+  const kept = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'iwads'], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n').sort();
+  assert.deepEqual(kept, ['iwads/.gitignore', 'iwads/FREEDOOM-LICENSE.txt', 'iwads/freedoom1.wad', 'iwads/freedoom2.wad']);
+  for (const name of ['freedoom1.wad', 'freedoom2.wad']) assert.equal(String(ownGame(ROOT, name).data.subarray(0, 4)), 'IWAD', name);
 });
