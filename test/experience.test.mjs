@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { choose, isPaidGame, levelsIn, listName, playsOwnLevels, readList, readOwn } from '../publish/experience.mjs';
+import { choose, isPaidGame, levelsIn, listName, playsOwnLevels, readExperience, readList } from '../publish/experience.mjs';
 import { readZip } from '../publish/zip.mjs';
 import { wad, zip } from './helpers.mjs';
 
@@ -76,8 +76,8 @@ test('a mistake in a person’s own addon.json is said, whatever it was saved wi
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-own-')), dir = path.join(root, 'experiences/mine');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'addon.json'), '\uFEFF{"name":"Mine"}');
-  assert.equal(readOwn(root, 'mine').addon.name, 'Mine');
+  assert.equal(readExperience(root, 'mine').addon.name, 'Mine');
   fs.writeFileSync(path.join(dir, 'addon.json'), '{"name":');
-  assert.throws(() => readOwn(root, 'mine'), /experiences\/mine\/addon\.json has a mistake in it/);
+  assert.throws(() => readExperience(root, 'mine'), /experiences\/mine\/addon\.json has a mistake in it/);
   fs.rmSync(root, { recursive: true });
 });

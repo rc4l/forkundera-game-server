@@ -45,7 +45,7 @@ export class Here extends Host {
   }
 }
 
-export const want = (id, more = {}) => { const [entry, variant = ''] = id.split('/'); return { id, entry, variant, server: 'here', release: 'v1', name: '', port: 0, sends: null, mark: 'm1', page: { name: id }, ...more }; };
+export const want = (id, more = {}) => { const [entry, variant = ''] = id.split('/'); return { id, entry, variant, server: 'here', release: 'v1', name: '', port: 0, sends: { 'addon.json': '{}', 'server.cfg': '' }, mark: 'm1', page: { name: id }, ...more }; };
 
 // [rc4l] One run of the command against the host: what it planned, and what happened to each.
 export async function publishTo(host, wanted, files, imageOf = (release) => `img:${release}`) {

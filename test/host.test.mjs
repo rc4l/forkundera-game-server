@@ -26,7 +26,7 @@ test('servers are started, left alone, updated, put back, moved and stopped', as
     assert.deepEqual(r.happened, ['running ctf freedoom2.wad', 'running rj/sloth freedoom2.wad']);
     const ctf = compose('ctf-10666'), sloth = compose('rj-sloth-10667');
     for (const line of ['image: img:v1', 'FUA_ENTRY: "ctf"', 'FUA_RCON: "hunter2"', `FUA_MIRRORS: "${FILES}"`, `"+sv_website", "${FILES}"`]) assert.ok(ctf.includes(line), line);
-    assert.ok(!ctf.includes('catalogue'));
+    assert.match(ctf, /experience:\/data\/catalogue\/ctf:ro/);
     assert.match(sloth, /experience:\/data\/catalogue\/rj:ro/);
     assert.match(sloth, /FUA_VARIANT: "sloth"/);
     assert.match(sloth, /FUA_NAME: "Sloth's"/);

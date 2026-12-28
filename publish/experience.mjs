@@ -19,21 +19,17 @@ const EXAMPLE = `{
   ]
 }`;
 
-// [rc4l] A folder of the person's own, or null when there is none; one without an addon.json only holds WADs for a built-in experience, and has no addon.
-export function readOwn(root, entry) {
-  const dir = path.join(root, 'experiences', entry);
-  if (!fs.existsSync(dir)) return null;
-  const file = path.join(dir, 'addon.json');
-  if (!fs.existsSync(file)) return { addon: null, configs: {}, wads: path.join(dir, 'wads') };
+// [rc4l] An experience's folder: what it loads, how it plays, and where its own WADs are.
+export function readExperience(root, entry) {
+  const dir = path.join(root, 'experiences', entry), file = path.join(dir, 'addon.json');
+  if (!fs.existsSync(dir)) throw new Mistake(`There's no experiences/${entry} folder.`);
+  if (!fs.existsSync(file)) throw new Mistake(`experiences/${entry} needs an addon.json that says what to load, like this:\n\n${EXAMPLE}`);
   let addon;
   try { addon = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch (e) { throw new Mistake(`experiences/${entry}/addon.json has a mistake in it: ${e.message}`); }
   const configs = {};
   for (const f of fs.readdirSync(dir)) if (/\.cfg$/i.test(f)) configs[f] = fs.readFileSync(path.join(dir, f), 'utf8');
   return { addon, configs, wads: path.join(dir, 'wads') };
 }
-
-// [rc4l] What to say when an experience is neither built in nor finished.
-export const unknown = (entry, release, own) => new Mistake(own ? `experiences/${entry} needs an addon.json that says what to load, like this:\n\n${EXAMPLE}` : `${release} has no built-in experience called ${entry}, and there's no experiences/${entry} folder.`);
 
 // [rc4l] The shared files then the variant's own, in the order the server's container loads them (scripts/game-server-entrypoint.sh in ForkUnderA).
 export function choose(id, addon) {

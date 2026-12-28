@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 rc4l
 
-// [rc4l] A ForkUnderA release: whether links can use it, its web page, its built-in experiences and its lists.
+// [rc4l] A ForkUnderA release: whether links can use it, its web page and its lists.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -66,15 +66,6 @@ export async function getLists(release) {
   const [free, paid, sites] = await Promise.all(['iwadallowlist', 'iwadversions', 'waddownloadsites'].map((n) => source(release, `config/${n}.txt`)));
   if (!free || !paid || !sites) throw new Mistake(`${release} is too old to open links. ${PICK}`);
   return { free: readList(free), paid: readList(paid), mirrors: sites.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.trim().split(/\s+/)[0]) };
-}
-
-// [rc4l] A built-in experience as this release has it, or null.
-export async function getBuiltIn(release, id, choose) {
-  const [entry] = id.split('/');
-  const text = await source(release, `catalogue/${entry}/addon.json`);
-  if (!text) return null;
-  const picked = choose(id, JSON.parse(text));
-  return { ...picked, config: await source(release, `catalogue/${entry}/${picked.cfg}`) ?? '' };
 }
 
 // [rc4l] The file with this md5 from the first mirror that has it, asked by its name and both its cases, as the server's container does.
