@@ -29,7 +29,8 @@ export default {
       if (packed.ok) {
         const headers = new Headers(packed.headers);
         headers.set('Content-Encoding', 'gzip');
-        headers.set('Content-Type', 'application/octet-stream');
+        // [rc4l] A browser prepares the engine while it downloads only when it is labelled as wasm.
+        headers.set('Content-Type', url.pathname.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream');
         return new Response(packed.body, { headers, encodeBody: 'manual' });
       }
     }
