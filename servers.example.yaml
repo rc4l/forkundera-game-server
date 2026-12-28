@@ -1,0 +1,30 @@
+# Your server. Use what you type after
+# "ssh", like fua or you@203.0.113.5
+server:
+
+# The website your links open on,
+# like fua.cantstopscrolling.net
+# Don't have a website? Leave this blank and
+# Cloudflare gives you an address for free.
+site:
+
+# Which release to run. Pick one from
+# github.com/rc4l/ForkUnderA/releases
+release: v0.3.4
+
+# What to host, one line each.
+# Built-in ones, like classicctf, need no files.
+# Your own go in the experiences folder, which
+# is next to this file:
+#
+#   servers.yaml       this file
+#   experiences/
+#     mygame/
+#       addon.json     what to load
+#       server.cfg     how it plays
+#       wads/          your .wad and .pk3 files
+#
+# Then add the folder's name here, like mygame.
+experiences:
+  classicctf:
+  # mygame:
