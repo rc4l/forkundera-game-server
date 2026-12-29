@@ -77,7 +77,7 @@ async function control(command, names, { servers, link, say, agrees }) {
   if (!await agrees()) return true;
   say();
   for (const { to, records } of hosts) {
-    const work = { starts: [], stops: [], pauses: [], restarts: [], rconPassword: '' }, waiting = new Set(records.filter(picked).map((r) => r.id)), notes = [];
+    const work = { starts: [], stops: [], pauses: [], restarts: [] }, waiting = new Set(records.filter(picked).map((r) => r.id)), notes = [];
     work[command === 'stop' ? 'pauses' : 'restarts'] = records.filter(picked);
     if (!waiting.size) continue;
     await to.change(work, { onNote: (line) => notes.push(line), onStep: (what, id) => { if (what !== 'failed') waiting.delete(id); row(id, what === 'failed' ? `didn’t ${command}` : what); } });
@@ -197,7 +197,7 @@ export async function main(root, { command = '', names = [], say = (text = '') =
     wanted.push({
       ...e, sends, name, registry: file.server_registry, iwad: x.iwad, game,
       page: address && { name: x.name, iwad: x.iwad, ownLevels: playsOwnLevels({ map: x.map, config, files: files.map((f) => f.data) }), files: linked, ...(ini ? { ini } : {}) },
-      mark: fingerprint([x, sends, ...(address && ini ? [ini] : []), ...(game ? [md5(game.data)] : []), ...(around.some(Boolean) ? [name] : []), ...(file.server_registry ? [{ registry: file.server_registry }] : [])], file.rcon_password),
+      mark: fingerprint([x, sends, ...(address && ini ? [ini] : []), ...(game ? [md5(game.data)] : []), ...(around.some(Boolean) ? [name] : []), ...(file.server_registry ? [{ registry: file.server_registry }] : [])], e.rconPassword),
     });
   }
 
@@ -286,7 +286,7 @@ export async function main(root, { command = '', names = [], say = (text = '') =
       if (!state.servers.includes(host.server)) { state.servers.push(host.server); save(); }
       say();
       for (const s of starts) now.get(s.id).record.files = online;
-      await links.get(host.server).change({ starts: starts.map((s) => ({ ...s, image: imageOf(s.release), files: online, record: now.get(s.id).record })), stops: ends, rconPassword: file.rcon_password }, {
+      await links.get(host.server).change({ starts: starts.map((s) => ({ ...s, image: imageOf(s.release), files: online, record: now.get(s.id).record })), stops: ends }, {
         onNote: (line) => notes.push(line),
         onStep: (what, id, loaded) => {
           if (what === 'running') { waiting.delete(id); now.get(id).loaded = loaded; }

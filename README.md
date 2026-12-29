@@ -81,7 +81,7 @@ The `examples` folder has ones to copy for [one server](examples/one-server.yaml
 |---|---|---|---|
 | `broadcast_name_prefix` | Goes before the name of every game server, like `[My Clan] Duel 40`. | No | `[My Clan]`, `US East:` |
 | `broadcast_name_suffix` | Goes after the name of every game server, like `Duel 40 (US East)`. | No | `(US East)`, `- Fridays` |
-| `experiences` | What to host, and each can define its own `ssh_login`, `release` or `port` if it needs one. | Yes | `classicctf`, `duel40`, `rocketjump/space` |
+| `experiences` | What to host, and each can define its own `ssh_login`, `release`, `rcon_password` or `port` if it needs one. | Yes | `classicctf`, `duel40`, `rocketjump/space` |
 | `port` | The port this game server occupies. | No | `10666`, `10700` |
 | `rcon_password` | Lets you control your game servers from inside the game, letters and numbers only. | No | `rocket42`, `MyPassword123` |
 | `release` | The version of ForkUnderA to run from the [releases page](https://github.com/rc4l/ForkUnderA/releases). | Yes | `v0.3.4`, `v0.3.2.LINKS.0` |

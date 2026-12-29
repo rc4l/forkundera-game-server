@@ -68,10 +68,10 @@ function outside() {
     ServerHost: class {
       constructor(name) { this.name = name; world.hosts[name] ??= { machine: name, records: [] }; }
       async look() { const h = world.hosts[this.name]; if (h.down) throw new Error('no answer'); return { machine: h.machine, ip: h.ip ?? '203.0.113.5', ports: new Set(h.records.map((r) => r.port)), records: h.records.map((r) => ({ running: true, ...r })) }; }
-      async change({ starts, stops, pauses = [], restarts = [], rconPassword }, { onStep, onNote }) {
+      async change({ starts, stops, pauses = [], restarts = [] }, { onStep, onNote }) {
         const h = world.hosts[this.name];
         for (const s of starts) {
-          world.started.push([s.id, s.name, s.files, rconPassword, ...(s.registry ? [s.registry] : [])]);
+          world.started.push([s.id, s.name, s.files, s.rconPassword, ...(s.registry ? [s.registry] : [])]);
           world.game = s.game;
           if (world.silent) { onNote('it went quiet'); return; }
           onStep('starting', s.id, '');
@@ -302,6 +302,17 @@ test('a WAD already online is not sent again, and a different one there is not w
   assert.ok(await publish());
   assert.match(world.said, /https:\/\/new\.example\.com\/play\/ctf\n$/);
   assert.doesNotMatch(world.said, /Uploading/);
+});
+
+test('a password of its own changes that server alone', async () => {
+  const top = 'ssh_login: a\nrelease: v1\nrcon_password: hunter2\nexperiences:\n  one:\n  ctf:\n';
+  servers(top);
+  await publish();
+  servers(`${top}    rcon_password: rocket42\n`);
+  await publish();
+  assert.match(world.said, /one {3}no change\n {2}ctf {3}settings changed/);
+  assert.deepEqual(world.started.map(([id, , , password]) => [id, password]), [['ctf', 'rocket42']]);
+  assert.ok(!JSON.stringify(world.hosts).includes('rocket42'));
 });
 
 test('new settings keep the release, and a release nothing uses is cleared away', async () => {

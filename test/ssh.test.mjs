@@ -21,7 +21,7 @@ class Said extends Host {
     return child;
   }
 }
-const WORK = { starts: [], stops: [{ id: 'a', instance: 'a-10666' }], rconPassword: '' };
+const WORK = { starts: [], stops: [{ id: 'a', instance: 'a-10666' }] };
 
 test('a computer without ssh is told so', async () => {
   const { PATH } = process.env, empty = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-ssh-'));

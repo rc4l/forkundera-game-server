@@ -46,7 +46,7 @@ try {
   assert.match(execFileSync('sh', ['-c', `docker logs ${BOX} 2>&1`], { encoding: 'utf8' }), /\+sv_hostname \[My Clan\] Docker test \(US East\).* \+fua_serverregistry_host registry\.example\.com/);
   assert.match(docker('run', '--rm', '-v', 'forkundera-wads:/data', '--entrypoint', 'stat', imageOf(RELEASE), '-c', '%U %s', '/data/wads', '/data/wads/doom2.wad'), new RegExp(`^fua \\d+\nfua ${data.length}$`));
 
-  const host = new Here(DIR, false), change = async (work) => { const said = []; await host.change({ starts: [], stops: [], rconPassword: '', ...work }, { onStep: (what) => said.push(what), onNote: () => {} }); return said; };
+  const host = new Here(DIR, false), change = async (work) => { const said = []; await host.change({ starts: [], stops: [], ...work }, { onStep: (what) => said.push(what), onNote: () => {} }); return said; };
   const [record] = (await host.look()).records;
   assert.deepEqual(await change({ pauses: [record] }), ['stopped']);
   assert.equal(docker('inspect', '-f', '{{.State.Running}}', BOX), 'false');

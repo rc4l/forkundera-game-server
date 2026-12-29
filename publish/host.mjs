@@ -58,8 +58,8 @@ export function freePort(taken) {
 }
 
 // [rc4l] The commands on-host.sh runs, in order: each server to start, then the ones to stop.
-export function steps({ starts, stops, pauses = [], restarts = [], rconPassword }) {
-  const lines = ['cd "$(dirname "$0")" || exit 1', `export FUA_RCON=${quote(rconPassword)}`, '. ./on-host.sh'];
+export function steps({ starts, stops, pauses = [], restarts = [] }) {
+  const lines = ['cd "$(dirname "$0")" || exit 1', '. ./on-host.sh'];
   for (const s of starts) {
     const args = [s.entry, '--port', s.port, '--image', s.image];
     if (s.files) args.push('--files', s.files);
@@ -68,7 +68,7 @@ export function steps({ starts, stops, pauses = [], restarts = [], rconPassword 
     if (s.registry) args.push('--registry', s.registry);
     if (s.game) args.push('--iwad', `iwads/${s.game.name}`);
     args.push('--experience', `experiences/${s.instance}`);
-    lines.push(`start_server ${[s.id, s.instance, JSON.stringify(s.record), ...args].map(quote).join(' ')}`);
+    lines.push(`export FUA_RCON=${quote(s.rconPassword)}`, `start_server ${[s.id, s.instance, JSON.stringify(s.record), ...args].map(quote).join(' ')}`);
   }
   for (const [what, list] of Object.entries({ stop_server: stops, pause_server: pauses, restart_server: restarts })) for (const s of list) lines.push(`${what} ${quote(s.id)} ${quote(s.instance)}`);
   return `${lines.join('\n')}\n`;

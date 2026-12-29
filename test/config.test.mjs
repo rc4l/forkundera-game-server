@@ -27,13 +27,14 @@ experiences:
   alloutwar:
     ssh_login: you@203.0.113.5
     release: v0.3.5.TEST.0
+    rcon_password: rocket42
 `);
   assert.deepEqual([file.site, file.rcon_password], ['fua.example.com', 'hunter2']);
   assert.deepEqual(settle(file), [
-    { id: 'rocketjump', entry: 'rocketjump', variant: '', server: 'fua', release: 'v0.3.4', port: 0 },
-    { id: 'rocketjump/sloth', entry: 'rocketjump', variant: 'sloth', server: 'fua', release: 'v0.3.4', port: 0 },
-    { id: 'classicctf', entry: 'classicctf', variant: '', server: 'fua', release: 'v0.3.4', port: 10700 },
-    { id: 'alloutwar', entry: 'alloutwar', variant: '', server: 'you@203.0.113.5', release: 'v0.3.5.TEST.0', port: 0 },
+    { id: 'rocketjump', entry: 'rocketjump', variant: '', server: 'fua', release: 'v0.3.4', rconPassword: 'hunter2', port: 0 },
+    { id: 'rocketjump/sloth', entry: 'rocketjump', variant: 'sloth', server: 'fua', release: 'v0.3.4', rconPassword: 'hunter2', port: 0 },
+    { id: 'classicctf', entry: 'classicctf', variant: '', server: 'fua', release: 'v0.3.4', rconPassword: 'hunter2', port: 10700 },
+    { id: 'alloutwar', entry: 'alloutwar', variant: '', server: 'you@203.0.113.5', release: 'v0.3.5.TEST.0', rconPassword: 'rocket42', port: 0 },
   ]);
 });
 
@@ -55,7 +56,7 @@ test('a mistake names its line and what to do about it', () => {
   says('experiences:\n  MyGame:', /line 2: "MyGame" isn't a name links can use/);
   says('experiences:\n  a:\n  a:', /line 3: a is here twice/);
   says('experiences:\n  a: 16', /line 2: Put settings for a on the lines under it/);
-  says('experiences:\n  a:\n    players: 16', /line 3: "players" isn't a setting for a\. You can use ssh_login, release, port\./);
+  says('experiences:\n  a:\n    players: 16', /line 3: "players" isn't a setting for a\. You can use ssh_login, release, rcon_password, port\./);
   says('experiences:\n  a:\n    port: 60000', /line 3: "port" should be a number from 1024 to 55535/);
   says('experiences:\n    a:\n  b:', /line 3: This line doesn’t start at the same place/);
   says('ssh_login: a\n  site: b', /line 2: This line starts with spaces/);
