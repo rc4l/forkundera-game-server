@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { choose, isPaidGame, levelsIn, listName, playsOwnLevels, readExperience, readList } from '../publish/experience.mjs';
+import { choose, isPaidGame, levelsIn, listName, playsOwnLevels, readExperience, readList, startingIni } from '../publish/experience.mjs';
 import { readZip } from '../publish/zip.mjs';
 import { wad, zip } from './helpers.mjs';
 
@@ -78,6 +78,17 @@ test('a zip gives back its files', () => {
   assert.deepEqual(readZip(Buffer.concat([zip({ 'folder/': Buffer.alloc(0), 'a.txt': Buffer.from('one') }, 0), Buffer.from('a note')])).map((f) => [f.name, f.read().toString()]), [['a.txt', 'one']], 'one with a folder, a file put in as it is, and a note at its end');
   assert.throws(() => readZip(zip({ 'a.txt': Buffer.from('one') }, 14))[0].read(), /a\.txt is packed in a way this can't read/);
   assert.throws(() => readZip(Buffer.from('nope')), /not a zip file/);
+});
+
+test('an ini that holds a password or leaves players unable to walk is refused, and what every ini holds is not', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fua-ini-')), dir = path.join(root, 'experiences/mine');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(dir, { recursive: true });
+  const take = (text) => { fs.writeFileSync(path.join(dir, 'a.ini'), text, 'latin1'); return startingIni(root, 'mine', 'a.ini'); };
+  const fine = '[Doom.ServerInfo]\r\nsv_password=password\r\nsv_forcepassword=false\r\nsv_rconpassword=\r\n[Doom.Bindings]\r\nW=+Forward\r\n[Doom.AutomapBindings]\r\nf=am_togglefollow\r\n[Doom.jumpmaze.Bindings]\r\nr=jm_restart\r\n';
+  assert.deepEqual(take(`\xef\xbb\xbf${fine}`), { id: 'mine/a.ini', text: fine });
+  assert.throws(() => take('[Doom.ServerInfo]\nsv_rconpassword=hunter2\n'), (e) => /experiences\/mine\/a\.ini has a password in sv_rconpassword, which anyone could read from your link/.test(e.message) && !e.message.includes('hunter2'));
+  assert.throws(() => take('[Doom.Player]\nname=a\n[Doom.Bindings]\ne=kick\n'), /a\.ini sets keys, but none to move forward, so new players couldn't walk/);
 });
 
 test('a mistake in a person’s own addon.json is said, whatever it was saved with', () => {

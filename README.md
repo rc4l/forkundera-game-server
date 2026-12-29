@@ -29,7 +29,7 @@
 5. **Set up your experiences.**
 
    <ol type="a">
-   <li>Put IWADs you own, like <code>doom2.wad</code>, in the <code>iwads</code> folder.</li>
+   <li>Put IWADs you own, like <code>doom2.wad</code>, in the <code>iwads</code> folder. Only free ones are given to players.</li>
    <li>Review the <code>experiences</code> folder and make adjustments as needed, with <a href="#schemas">Schemas</a> explaining each setting.</li>
    <li>WADs go in <code>experiences/*/wads</code> and have to match the <code>md5</code> in <code>addon.json</code>, and any you leave out are downloaded if a mirror has them.</li>
    </ol>
@@ -101,6 +101,7 @@ The `examples` folder has ones to copy for [one server](examples/one-server.yaml
 | Name | What it does | Required? | Examples |
 |---|---|---|---|
 | `files` | The mods to load, in order, each with its `md5` if the file isn't in your `wads` folder. | No | `{ "name": "mygame.wad" }`, `{ "name": "ctfcap2d.pk3", "md5": "6d4060146f9e8b7db4b620ab5bf565c7" }` |
+| `ini` | The settings and keys new players in a browser start with, from a file next to `addon.json`. | No | `"mygame.ini"` |
 | `iwad` | The preferred iwad. | Yes | `"doom2.wad"`, `"freedoom2.wad"` |
 | `map` | The level to start on, if you don't want `server.cfg` to pick it. | No | `"MAP01"`, `"START"`, `"AOW02"`, `"GVH11"` |
 | `name` | The broadcasted name of this game server. | No | `"Capture the Flag"`, `"My Game"` |

@@ -31,7 +31,18 @@ export function readExperience(root, entry) {
   return { addon, configs, wads: path.join(dir, 'wads') };
 }
 
-// [rc4l] The person's own copy of the game an addon.json asks for, from the iwads folder. It only ever goes to their host, under the name its server looks for.
+// [rc4l] The settings a link starts new players on, as its page takes them (web/ini.js in ForkUnderA): links with the same id share what a player changes. The page is public, so a password in one stops here, though not the "password" every ini starts with. The engine unbinds every key a list leaves out.
+export function startingIni(root, entry, name) {
+  const at = `experiences/${entry}`, file = path.join(root, at, name);
+  if (!fs.existsSync(file)) throw new Mistake(`${at} needs the ${name} that its addon.json asks for.`);
+  const text = fs.readFileSync(file, 'latin1').replace(/^\xEF\xBB\xBF/, '');
+  const secret = /^[ \t]*(\w*password)[ \t]*=[ \t]*(?!(?:password|true|false)?[ \t\r]*$)./im.exec(text);
+  if (secret) throw new Mistake(`${at}/${name} has a password in ${secret[1]}, which anyone could read from your link. Take it out.`);
+  if (text.split(/^(?=\[)/m).some((s) => /^\[\w+\.Bindings\]/.test(s) && !/\+forward/i.test(s))) throw new Mistake(`${at}/${name} sets keys, but none to move forward, so new players couldn't walk. Add the rest of your keys, or take its keys out.`);
+  return { id: `${entry}/${name}`, text };
+}
+
+// [rc4l] The copy of the game an addon.json asks for in the iwads folder, under the name its server looks for. It only ever goes to the person's own host, unless the release says it's free.
 export function ownGame(root, iwad) {
   const dir = path.join(root, 'iwads');
   const file = fs.existsSync(dir) && fs.readdirSync(dir).find((f) => f.toLowerCase() === iwad.toLowerCase());
@@ -48,7 +59,8 @@ export function choose(id, addon) {
   for (const f of files) {
     if (!/^[A-Za-z0-9_][A-Za-z0-9_.+()-]*$/.test(f.name ?? '') || f.name.includes('..')) throw new Mistake(`${entry}: Rename "${f.name}" to use only letters, numbers, dots, dashes and underscores.`);
   }
-  return { name: variant?.name || addon.name || entry, iwad: (addon.iwad || '').toLowerCase(), map: variant?.map || addon.map || '', cfg: variant?.cfg || 'server.cfg', files };
+  const ini = variant?.ini || addon.ini;
+  return { ...(ini ? { ini } : {}), name: variant?.name || addon.name || entry, iwad: (addon.iwad || '').toLowerCase(), map: variant?.map || addon.map || '', cfg: variant?.cfg || 'server.cfg', files };
 }
 
 // [rc4l] What the server list calls it: the name its server.cfg gives, or the experience's own, with the prefix and suffix around it. It's '' when server.cfg already says it all, and leaves out colors and anything else a server's settings can't hold.
@@ -88,6 +100,9 @@ export function playsOwnLevels({ map, config, files }) {
 
 // [rc4l] ForkUnderA's lists, each line's fields split at its bars.
 export const readList = (text) => text.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.split('|').map((f) => f.trim().toLowerCase()));
+
+// [rc4l] Whether a game is one of the free ones ForkUnderA's list knows, down to its contents.
+export const isFreeGame = (name, data, free) => free.some(([n, s]) => n === name && s === sha256(data));
 
 // [rc4l] Whether a file is a game people have to buy, which must never go online: a known copy under any name, or any whole game the free list doesn't have.
 export function isPaidGame(name, data, { free, paid }) {

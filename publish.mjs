@@ -15,7 +15,7 @@ import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import * as cloudflareParts from './publish/cloudflare.mjs';
 import { Mistake, parseServers, readSecrets, setUp, settle } from './publish/config.mjs';
-import { MAX_WAD, choose, isPaidGame, listName, md5, ownGame, playsOwnLevels, readExperience } from './publish/experience.mjs';
+import { MAX_WAD, choose, isFreeGame, isPaidGame, listName, md5, ownGame, playsOwnLevels, readExperience, startingIni } from './publish/experience.mjs';
 import { Host, fingerprint, freePort } from './publish/host.mjs';
 import { playPage } from './publish/page.mjs';
 import * as reachParts from './publish/reach.mjs';
@@ -26,9 +26,9 @@ const oncePer = (make) => { const made = new Map(); return (key) => { if (!made.
 
 // [rc4l] The page's experience block (ForkUnderA's web/experience.js). On its own levels, players need the very game the server started on, so a server without the paid one has everyone on its Freedoom.
 export function pageData(record, loaded) {
-  const { name, files, iwad, ownLevels, connect } = record.page;
+  const { name, files, iwad, ownLevels, connect, ini } = record.page;
   const game = ownLevels && loaded ? loaded : iwad;
-  return { name, connect, iwad: game, freedoom: !ownLevels || game !== iwad || /^free/.test(iwad), files };
+  return { name, connect, iwad: game, freedoom: !ownLevels || game !== iwad || /^free/.test(iwad), files, ...(ini ? { ini } : {}) };
 }
 
 // [rc4l] What to do with each experience, and which servers to stop: ones this command made that the file no longer has. `files` is where the WADs will be, or '' without a site.
@@ -124,6 +124,19 @@ export async function main(root, { command = '', names = [], say = (text = '') =
   const page = (release) => getPage(release, path.join(site, 'page', release));
   const server = oncePer(checkServer), lists = oncePer(getLists);
   const wads = new Map();
+  // [rc4l] One file to have online, under a name no other has, kept here until it's sent.
+  const share = async (id, name, sum) => {
+    const low = name.toLowerCase(), twin = wads.get(low);
+    if (twin && twin.sum !== sum) throw new Mistake(`${id} and ${twin.id} each have a different ${name}. Rename one of them.`);
+    if (twin) return;
+    const there = await onlineMd5(address, low);
+    if (there && there !== sum) throw new Mistake(changedWad(id, name));
+    wads.set(low, { id, sum, name, online: there === sum, file: `wads/${sum}` });
+  };
+  const keep = (sum, data) => {
+    const kept = path.join(work, 'wads', sum);
+    if (!fs.existsSync(kept)) { fs.writeFileSync(`${kept}.part`, data); fs.renameSync(`${kept}.part`, kept); }
+  };
   const wad = async (f, folder, release, id) => {
     const mine = path.join(folder.wads, f.name);
     let data, sum = (f.md5 ?? '').toLowerCase();
@@ -145,15 +158,9 @@ export async function main(root, { command = '', names = [], say = (text = '') =
     }
     if (address) {
       if (isPaidGame(f.name, data, await lists(release))) throw new Mistake(`${id}: ${f.name} is a game people have to buy, so it can't go online.`);
-      const low = f.name.toLowerCase(), twin = wads.get(low);
-      if (twin && twin.sum !== sum) throw new Mistake(`${id} and ${twin.id} each have a different ${f.name}. Rename one of them.`);
-      if (!twin) {
-        const there = await onlineMd5(address, low);
-        if (there && there !== sum) throw new Mistake(changedWad(id, f.name));
-        wads.set(low, { id, sum, name: f.name, online: there === sum, file: `wads/${sum}` });
-      }
+      await share(id, f.name, sum);
     }
-    if (!fs.existsSync(kept)) { fs.writeFileSync(`${kept}.part`, data); fs.renameSync(`${kept}.part`, kept); }
+    keep(sum, data);
     return { name: f.name, sum, data };
   };
 
@@ -162,10 +169,16 @@ export async function main(root, { command = '', names = [], say = (text = '') =
     await (address ? page : server)(e.release);
     const folder = readExperience(root, e.entry), { addon, configs } = folder, x = choose(e.id, addon);
     if (!x.iwad) throw new Mistake(`${e.id}: addon.json needs an "iwad", like "doom2.wad".`);
-    if (address && (await lists(e.release)).free.some(([n]) => n === x.iwad) && !['', '.gz'].some((end) => fs.existsSync(path.join(site, 'page', e.release, 'data', x.iwad + end)))) throw new Mistake(`${e.id} plays on ${x.iwad}, which links can't load yet.`);
-    const files = [];
+    const has = (...names) => names.some((n) => fs.existsSync(path.join(site, 'page', e.release, n)));
+    const game = ownGame(root, addon.iwad), files = [];
+    // [rc4l] A free game the page doesn't carry goes online with the WADs, as nobody can be asked for it.
+    const brings = address && (await lists(e.release)).free.some(([n]) => n === x.iwad) && !has(`data/${x.iwad}`, `data/${x.iwad}.gz`);
+    const ini = x.ini && startingIni(root, e.entry, x.ini);
+    if (address && (brings || ini) && !has('ini.js')) throw new Mistake(`${e.id}: Links to ${e.release} can't ${ini ? 'start players on an ini' : `load ${x.iwad}`}. Use a newer release.`);
+    if (brings && !game) throw new Mistake(`${e.id}: Put ${x.iwad} in the iwads folder.`);
+    if (brings && !isFreeGame(x.iwad, game.data, (await lists(e.release)).free)) throw new Mistake(`${e.id}: The ${x.iwad} in the iwads folder isn't a version ${e.release} knows is free.`);
     for (const f of x.files) files.push(await wad(f, folder, e.release, e.id));
-    const game = ownGame(root, addon.iwad), inWads = fs.existsSync(folder.wads) ? fs.readdirSync(folder.wads) : [];
+    const inWads = fs.existsSync(folder.wads) ? fs.readdirSync(folder.wads) : [];
     if (inWads.some((f) => f.toLowerCase() === x.iwad)) throw new Mistake(`${e.id}: ${x.iwad} is an IWAD, so move it from experiences/${e.entry}/wads to the iwads folder.`);
     for (const f of inWads) if (!JSON.stringify(addon).toLowerCase().includes(`"${f.toLowerCase()}"`)) say(`  ${e.id}: ${f} isn't in addon.json, so it won't load.`);
     const config = configs[x.cfg];
@@ -173,11 +186,18 @@ export async function main(root, { command = '', names = [], say = (text = '') =
     const sums = new Map(files.map((f) => [f.name, f.sum]));
     const fill = (list) => list?.map((f) => (sums.has(f.name) ? { ...f, md5: sums.get(f.name) } : f));
     const sends = { 'addon.json': JSON.stringify({ ...addon, files: fill(addon.files), variants: addon.variants?.map((v) => ({ ...v, files: fill(v.files) })) }), ...configs };
+    const linked = files.map((f) => ({ name: f.name, url: `/wads/${f.name.toLowerCase()}`, size: f.data.length }));
+    if (brings) {
+      const sum = md5(game.data);
+      await share(e.id, x.iwad, sum);
+      keep(sum, game.data);
+      linked.unshift({ name: x.iwad, url: `/wads/${x.iwad}`, size: game.data.length });
+    }
     const around = [file.broadcast_name_prefix, file.broadcast_name_suffix], name = listName(x.name, config, ...around);
     wanted.push({
       ...e, sends, name, registry: file.server_registry, iwad: x.iwad, game,
-      page: address && { name: x.name, iwad: x.iwad, ownLevels: playsOwnLevels({ map: x.map, config, files: files.map((f) => f.data) }), files: files.map((f) => ({ name: f.name, url: `/wads/${f.name.toLowerCase()}`, size: f.data.length })) },
-      mark: fingerprint([x, sends, ...(game ? [md5(game.data)] : []), ...(around.some(Boolean) ? [name] : []), ...(file.server_registry ? [{ registry: file.server_registry }] : [])], file.rcon_password),
+      page: address && { name: x.name, iwad: x.iwad, ownLevels: playsOwnLevels({ map: x.map, config, files: files.map((f) => f.data) }), files: linked, ...(ini ? { ini } : {}) },
+      mark: fingerprint([x, sends, ...(address && ini ? [ini] : []), ...(game ? [md5(game.data)] : []), ...(around.some(Boolean) ? [name] : []), ...(file.server_registry ? [{ registry: file.server_registry }] : [])], file.rcon_password),
     });
   }
 

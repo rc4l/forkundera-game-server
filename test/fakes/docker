@@ -18,5 +18,7 @@ case "$1" in
 		if grep -q broken "${FAKE}/${name}/compose"; then echo "[fua-entry] ERROR: no good +sv_rconpassword hunter2 here"; else
 			iwad=/opt/forkundera/iwads/freedoom2.wad; [ -f "${FAKE}.iwads/doom2.wad" ] && iwad=/data/wads/doom2.wad
 			echo "[fua-entry] exec:   /opt/forkundera/forkundera-server -host -iwad ${iwad} -file x"; echo "UDP Initialized"
+			# [rc4l] A real server says more after that, a line at a time, such as its list of maps.
+			for n in {1..60}; do echo "MAP${n} added to map rotation list at position ${n}."; done
 		fi ;;
 esac
