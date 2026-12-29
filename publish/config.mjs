@@ -21,7 +21,7 @@ const RULES = {
   port: [/^[1-9][0-9]{3,4}$/, 'a number from 1024 to 55535'],
 };
 const TOP = ['ssh_login', 'site', 'release', 'rcon_password', 'broadcast_name_prefix', 'broadcast_name_suffix', 'server_registry'];
-const PER_EXPERIENCE = ['ssh_login', 'release', 'port'];
+const PER_EXPERIENCE = ['ssh_login', 'release', 'rcon_password', 'port'];
 
 export class Mistake extends Error {}
 
@@ -94,7 +94,7 @@ export function settle(file) {
       ports.set(spot, e.id);
     }
     const [entry, variant = ''] = e.id.split('/');
-    return { id: e.id, entry, variant, server, release, port: e.port ? Number(e.port) : 0 };
+    return { id: e.id, entry, variant, server, release, rconPassword: e.rcon_password || file.rcon_password, port: e.port ? Number(e.port) : 0 };
   });
 }
 

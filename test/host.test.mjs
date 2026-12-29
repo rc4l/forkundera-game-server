@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fingerprint, freePort, readLook } from '../publish/host.mjs';
+import { fingerprint, freePort, readLook, steps } from '../publish/host.mjs';
 import { compare } from '../publish.mjs';
 import { FILES, Here, publishTo, want } from './helpers.mjs';
 
@@ -32,6 +32,12 @@ test('servers are started, left alone, updated, put back, moved and stopped', as
     assert.match(sloth, /FUA_NAME: "Sloth's"/);
     assert.match(sloth, /FUA_REGISTRY: "registry\.example\.com:15300"/);
     assert.equal(fs.readFileSync(path.join(dir, 'root/instances/rj-sloth-10667/experience/server.cfg'), 'utf8'), mine['server.cfg']);
+  });
+
+  await t.test('each has its own password, or none', async () => {
+    const own = [want('ctf'), want('rj/sloth', { rconPassword: 'rocket42' }), want('duel', { rconPassword: '' })].map((w, i) => ({ ...w, port: 10670 + i, instance: `x-${i}`, image: 'img:v1', record: {} }));
+    const passwords = [...steps({ starts: own, stops: [] }).matchAll(/^export FUA_RCON=(.*)\nstart_server (\S+)/gm)].map((m) => [m[2], m[1]].map((x) => x.replaceAll("'", '')));
+    assert.deepEqual(passwords, [['ctf', 'hunter2'], ['rj/sloth', 'rocket42'], ['duel', '']]);
   });
 
   await t.test('nothing changed, so nothing restarts', async () => {
@@ -110,7 +116,7 @@ test('a server that is stopped keeps its port, and one that is restarted has to 
   t.after(() => fs.rmSync(alone, { recursive: true, force: true }));
   fs.mkdirSync(path.join(alone, 'fake'));
   const here = new Here(alone), said = [], notes = [];
-  const change = async (work) => { said.length = 0; await here.change({ starts: [], stops: [], rconPassword: '', ...work }, { onStep: (what, id) => said.push(`${what} ${id}`), onNote: (l) => notes.push(l) }); return said; };
+  const change = async (work) => { said.length = 0; await here.change({ starts: [], stops: [], ...work }, { onStep: (what, id) => said.push(`${what} ${id}`), onNote: (l) => notes.push(l) }); return said; };
   await publishTo(here, [want('a'), want('b')], '');
   const [a, b] = (await here.look()).records;
   assert.deepEqual(await change({ pauses: [a, { id: 'gone', instance: 'gone-1' }] }), ['stopped a', 'failed gone']);
